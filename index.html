@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=10">
+  <link rel="stylesheet" href="year.css?v=11">
 </head>
 <body>
   <div class="container">
@@ -62,10 +62,10 @@
           <div class="sheet-side">
             <div class="big-num" id="range-label">2026</div>
             <div class="sheet-title">연간 계획표</div>
-            <p class="side-sub">칸을 누르면 그 달 계획을 적을 수 있어요. 여러 칸을 끌어서 고르면 한 번에 추가돼요<span class="touch-only"> (꾹 누른 채 끌기)</span>. 연도를 누르면 자세히 볼 수 있어요.</p>
+            <p class="side-sub">칸을 누르면 그 달 계획을 적을 수 있어요. 같은 이름 계획은 이어진 달끼리 형광펜처럼 한 줄로 보여요. 여러 칸을 끌어서 고르면 한 번에 추가돼요<span class="touch-only"> (꾹 누른 채 끌기)</span>. 연도를 누르면 자세히 볼 수 있어요.</p>
           </div>
           <div class="overview-scroll">
-            <table class="overview" id="overview"></table>
+            <div class="gantt" id="overview" role="group" aria-label="연도별 월 계획표"></div>
           </div>
         </div>
       </section>
@@ -230,6 +230,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=6"></script>
-  <script src="year.js?v=donelast1"></script>
+  <script src="year.js?v=gantt1"></script>
 </body>
 </html>

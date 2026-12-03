@@ -62,33 +62,97 @@ function tidy() {
   }
 }
 
-/* ---------------- 화면: 연도별 한눈에 ---------------- */
+/* ---------------- 화면: 연도별 한눈에 (가로 = 1~12월, 세로 = 연도) ----------------
+   같은 이름 계획이 이어지는 달이면 형광펜처럼 한 줄로 쭉 이어서 그림 */
+const PENS = ['#FFE14D', '#7DEBB9', '#FFA8CB', '#9DD3FF', '#FFC27A', '#C9B6FF', '#B8EE6A', '#7FE3E8'];
+// 이름마다 색 하나 (처음 나온 순서대로 돌려 씀 → 가까운 계획끼리 색이 덜 겹침, 같은 이름은 어느 해든 같은 색)
+let penMap = new Map();
+function buildPens() {
+  penMap = new Map();
+  for (const y of data.years) for (const m of MONTHS) for (const it of data.plans[y]?.months[m] || []) {
+    const k = it.text.trim(); if (k && !penMap.has(k)) penMap.set(k, PENS[penMap.size % PENS.length]);
+  }
+}
+const penOf = (t) => penMap.get(t) || PENS[0];
+function monthRuns(y) {
+  const p = data.plans[y]; if (!p) return [];
+  const byName = new Map();          // 이름 → 달별 [항목들]
+  for (const m of MONTHS) for (const it of p.months[m] || []) {
+    const k = it.text.trim(); if (!k) continue;
+    if (!byName.has(k)) byName.set(k, {});
+    (byName.get(k)[m] ||= []).push(it);
+  }
+  const runs = [];
+  for (const [text, ms] of byName) {
+    let m1 = null;
+    for (let m = 1; m <= 13; m++) {
+      if (ms[m] && m1 === null) m1 = m;
+      if (!ms[m] && m1 !== null) {
+        const its = []; for (let k = m1; k < m; k++) its.push(...ms[k]);
+        runs.push({ kind: 'plan', text, m1, m2: m - 1, s: m1 - 1, e: m - 1, done: its.every((it) => it.done) });
+        m1 = null;
+      }
+    }
+  }
+  return runs;
+}
+function yearBlocks(y) {
+  const s = dkey(y, 1, 1), e = dkey(y, 12, 31);
+  return (data.blocks || []).filter((b) => b.from <= e && b.to >= s).map((b) => {
+    const a = b.from < s ? dparse(s) : dparse(b.from), z = b.to > e ? dparse(e) : dparse(b.to);
+    const pos = (d, end) => d.getMonth() + (d.getDate() - (end ? 0 : 1)) / dim(y, d.getMonth() + 1);
+    return { kind: 'block', b, s: pos(a, false), e: pos(z, true), cutL: b.from < s, cutR: b.to > e };
+  });
+}
+let ovScrolled = false;
 function renderOverview() {
   const ys = data.years;
   $('range-label').textContent = ys.length > 1 ? `${ys[0]}–${String(ys[ys.length - 1]).slice(2)}` : String(ys[0]);
-  let html = '<colgroup><col class="mcol-c">' + ys.map(() => '<col class="ycol">').join('') + '</colgroup>';
-  html += '<thead><tr><th class="mcol" scope="col"><span class="sr-only">월</span></th>' + ys.map((y) => {
+  const today = new Date();
+  buildPens();
+  let html = '<div class="g-head" aria-hidden="true"><div class="g-corner"></div><div class="g-months">' +
+    MONTHS.map((m) => `<span class="${m === THIS_MONTH ? 'now' : ''}">${m}<small>월</small></span>`).join('') + '</div></div>';
+  for (const y of ys) {
     const c = yearCount(y);
-    return `<th scope="col" class="${y === THIS_YEAR ? 'now' : ''}"><button type="button" class="year-link" data-year="${y}" aria-label="${y}년 상세 보기">${y}${c.total ? `<span class="cnt">${c.done}/${c.total}</span>` : ''}</button></th>`;
-  }).join('') + '</tr></thead><tbody>';
-  for (const m of MONTHS) {
-    html += `<tr class="${m === THIS_MONTH ? 'now-month' : ''}"><th scope="row">${m}<small>월</small></th>`;
-    for (const y of ys) {
-      const list = data.plans[y]?.months[m] || [];
-      const memo = data.plans[y]?.memos[m] || '';
-      const shown = doneLast(list).slice(0, 4);
-      let inner = blockMini(y, m);
-      if (shown.length) inner += '<ul>' + shown.map((it) => `<li class="${it.done ? 'done' : ''}">${esc(it.text)}</li>`).join('') + '</ul>';
-      if (list.length > 4) inner += `<span class="more">+${list.length - 4}개 더</span>`;
-      if (memo) inner += `<span class="memo-dot">메모 · ${esc(memo.split('\n')[0])}</span>`;
-      if (!inner) inner = '<span class="plus" aria-hidden="true">+</span>';
-      const now = y === THIS_YEAR && m === THIS_MONTH;
-      html += `<td><button type="button" class="cell${now ? ' now' : ''}" data-y="${y}" data-m="${m}" aria-label="${y}년 ${m}월 계획 ${list.length}개, 편집">${inner}</button></td>`;
+    // 계획(달 단위)·기간 블록을 시작 순서대로 줄(lane)에 배치 — 겹치면 아래 줄로
+    const segs = [...yearBlocks(y), ...monthRuns(y)].sort((a, b) => a.s - b.s || (b.e - b.s) - (a.e - a.s) || (a.kind === 'block' ? -1 : 1));
+    const laneEnd = [];
+    for (const g of segs) {
+      let l = laneEnd.findIndex((end) => end <= g.s + 1e-6);
+      if (l < 0) { l = laneEnd.length; laneEnd.push(0); }
+      laneEnd[l] = g.e; g.lane = l;
     }
-    html += '</tr>';
+    const pct = (v) => (v / 12) * 100;
+    const bars = segs.map((g) => {
+      const st = `left:${pct(g.s)}%;--w:${pct(g.e - g.s)}%;--lane:${g.lane}`;
+      if (g.kind === 'block') {
+        const b = g.b;
+        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}, 편집"><span>${esc(b.text)}</span></button>`;
+      }
+      const span = g.m1 === g.m2 ? `${g.m1}월` : `${g.m1}~${g.m2}월`;
+      return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}</span></button>`;
+    }).join('');
+    const memos = data.plans[y]?.memos || {};
+    const hasMemo = MONTHS.some((m) => memos[m]);
+    const cells = MONTHS.map((m) => {
+      const n = (data.plans[y]?.months[m] || []).length;
+      const now = y === THIS_YEAR && m === THIS_MONTH;
+      return `<button type="button" class="cell${now ? ' now' : ''}" data-y="${y}" data-m="${m}" aria-label="${y}년 ${m}월 계획 ${n}개, 편집">${memos[m] ? `<span class="g-memo" title="${esc(memos[m])}">✎ ${esc(memos[m].split('\n')[0])}</span>` : ''}</button>`;
+    }).join('');
+    const todayLine = y === today.getFullYear() ? `<i class="g-today" style="left:${pct(today.getMonth() + (today.getDate() - 0.5) / dim(y, today.getMonth() + 1))}%" title="오늘"></i>` : '';
+    html += `<div class="g-row${y === THIS_YEAR ? ' now' : ''}${segs.length ? '' : ' empty'}" style="--lanes:${laneEnd.length};--memo:${hasMemo ? 1 : 0}">
+      <div class="g-year"><button type="button" class="year-link" data-year="${y}" aria-label="${y}년 상세 보기">${y}${c.total ? `<span class="cnt">${c.done}/${c.total}</span>` : ''}</button></div>
+      <div class="g-track"><div class="g-cells">${cells}</div><div class="g-bars">${bars}</div>${todayLine}</div>
+    </div>`;
   }
-  $('overview').innerHTML = html + '</tbody>';
-  $('overview').style.setProperty('--n', ys.length);
+  const ov = $('overview');
+  ov.innerHTML = html;
+  // 휴대폰처럼 좁으면 처음 한 번 이번 달이 보이게 옆으로 넘겨 둠
+  if (!ovScrolled && ov.parentElement.scrollWidth > ov.parentElement.clientWidth + 4 && ov.offsetParent) {
+    ovScrolled = true;
+    const cell = ov.querySelector(`.g-row .cell[data-m="${Math.max(1, THIS_MONTH - 1)}"]`);
+    if (cell) ov.parentElement.scrollLeft = cell.offsetLeft - ov.querySelector('.g-year').offsetWidth;
+  }
 }
 
 /* ---------------- 화면: 연도 상세 ---------------- */
@@ -526,13 +590,21 @@ window.addEventListener('popstate', route);
 $('overview').addEventListener('click', (e) => {
   if (suppressClick) { suppressClick = false; return; }
   const yl = e.target.closest('.year-link'); if (yl) return goYear(Number(yl.dataset.year));
+  const blk = e.target.closest('[data-ov-bid]'); if (blk) return openBlock({ id: blk.dataset.ovBid });
+  const pen = e.target.closest('.g-pen');
+  if (pen) {
+    // 형광펜 줄을 누르면 누른 위치의 달을 엶 (줄 범위 안에서)
+    const r = pen.closest('.g-track').getBoundingClientRect();
+    const m = Math.min(Number(pen.dataset.m2), Math.max(Number(pen.dataset.m1), Math.floor(((e.clientX - r.left) / r.width) * 12) + 1));
+    return openCell(Number(pen.dataset.y), e.clientX ? m : Number(pen.dataset.m1));
+  }
   const c = e.target.closest('.cell'); if (c) openCell(Number(c.dataset.y), Number(c.dataset.m));
 });
 
 /* ---------------- 여러 달 끌어서 선택 ---------------- */
 // PC: 마우스로 끌기 · 휴대폰: 칸을 꾹(0.35초) 누른 뒤 끌기 (그냥 밀면 스크롤)
 let sel = null, suppressClick = false, selected = [];
-const cellOf = (x, y) => document.elementFromPoint(x, y)?.closest?.('#overview .cell');
+const cellOf = (x, y) => document.elementsFromPoint(x, y).find((el) => el.matches?.('#overview .cell')) || null;
 function selRange(a, b) {
   const ys = data.years, i1 = ys.indexOf(a.y), i2 = ys.indexOf(b.y);
   const years = ys.slice(Math.min(i1, i2), Math.max(i1, i2) + 1);
@@ -572,15 +644,17 @@ const ov = $('overview');
 ov.addEventListener('pointerdown', (e) => {
   suppressClick = false;
   if (e.pointerType === 'touch' || e.button !== 0) return;
-  const c = e.target.closest('.cell'); if (!c) return;
+  if (!e.target.closest('.g-track')) return;
+  const c = cellOf(e.clientX, e.clientY); if (!c) return;
   e.preventDefault(); startSel(c);
 });
 document.addEventListener('pointermove', (e) => { if (sel && e.pointerType !== 'touch') moveSel(cellOf(e.clientX, e.clientY)); });
 document.addEventListener('pointerup', (e) => { if (sel && e.pointerType !== 'touch') endSel(false); });
 let press = null;
 ov.addEventListener('touchstart', (e) => {
-  const c = e.target.closest('.cell'); if (!c || e.touches.length > 1) return;
+  if (!e.target.closest('.g-track') || e.touches.length > 1) return;
   const t = e.touches[0];
+  const c = cellOf(t.clientX, t.clientY); if (!c) return;
   press = { x: t.clientX, y: t.clientY, timer: setTimeout(() => { if (!press) return; press.active = true; startSel(c); navigator.vibrate?.(15); }, 350) };
 }, { passive: true });
 document.addEventListener('touchmove', (e) => {
