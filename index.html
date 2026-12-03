@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=14">
+  <link rel="stylesheet" href="year.css?v=15">
 </head>
 <body>
   <div class="container">
@@ -29,9 +29,11 @@
     </header>
     <nav class="site-links" aria-label="다른 사이트"><a href="https://chaehyun05.github.io/plan/" target="_blank" rel="noopener">PLAN 주간 계획 ↗</a></nav>
 
+    <nav class="room-tabs" id="room-tabs" aria-label="기록방 탭" hidden></nav>
+
     <!-- 기록방 -->
     <section class="card login" id="login">
-      <h2>기록방 열기</h2>
+      <div class="login-head"><h2>기록방 열기</h2><button type="button" class="btn small" id="login-back" hidden>← 돌아가기</button></div>
       <form id="room-form">
         <input type="text" id="room-name" required minlength="2" maxlength="80" autocomplete="off" placeholder="예: 채현-주간플래너" aria-label="기록방 이름" aria-describedby="room-hint">
         <button class="btn primary" type="submit">기록방 열기</button>
@@ -59,11 +61,9 @@
           </div>
         </div>
         <div class="sheet">
-          <div class="ver-bar" id="ver-bar"></div>
           <div class="overview-scroll">
             <div class="gantt" id="overview" role="group" aria-label="연도별 월 계획표"></div>
           </div>
-          <div class="ver-foot"><button type="button" class="btn" id="ver-dup">⧉ 이 버전 그대로 복제</button><span>복제하면 지금 연간 계획을 그대로 복사한 새 버전이 열려요. 원래 버전은 탭에 그대로 남아요.</span></div>
         </div>
       </section>
 
@@ -203,6 +203,22 @@
       </div>
     </div>
   </div>
+  <!-- 기록방 복제 -->
+  <div class="modal-backdrop" id="room-dup-modal" hidden>
+    <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="room-dup-title">
+      <form id="room-dup-form" class="room-del-form">
+        <h3 id="room-dup-title">기록방 복제</h3>
+        <p class="del-desc"><b id="room-dup-src"></b> 기록방의 <b>연도 계획 · 할 일 · 만다라트</b>를 그대로 복사해서 새 기록방을 만들고 탭으로 열어요. 원래 기록방은 그대로 남아요.</p>
+        <label class="memo-label" for="room-dup-name">새 기록방 이름</label>
+        <input type="text" id="room-dup-name" minlength="2" maxlength="80" autocomplete="off" required>
+        <p class="form-error" id="room-dup-error" role="alert"></p>
+        <div class="modal-buttons">
+          <button type="button" class="btn" id="room-dup-cancel">취소</button>
+          <button type="submit" class="btn primary" id="room-dup-submit">복제하고 열기</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <!-- 기록방 완전 삭제 -->
   <div class="modal-backdrop" id="room-del-modal" hidden>
     <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="room-del-title">
@@ -227,6 +243,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=6"></script>
-  <script src="year.js?v=ver2"></script>
+  <script src="year.js?v=rtabs1"></script>
 </body>
 </html>
