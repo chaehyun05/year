@@ -105,29 +105,53 @@ function yearBlocks(y) {
   });
 }
 let ovScrolled = false;
+// 대충의 글자 폭(px, 12px 굵은 글씨 기준): 한글·전각은 넓게, 영문·숫자·공백은 좁게
+const textPx = (t) => [...t].reduce((w, ch) => w + (/[\u1100-\uFFDC]/.test(ch) ? 12.5 : /\s/.test(ch) ? 3.5 : 7.2), 0);
+let ovW = 0;
+window.addEventListener('resize', () => { const w = $('overview').clientWidth; if (w && Math.abs(w - ovW) > 30) { ovW = w; renderOverview(); } });
 function renderOverview() {
   const ys = data.years;
-  $('range-label').textContent = ys.length > 1 ? `${ys[0]}–${String(ys[ys.length - 1]).slice(2)}` : String(ys[0]);
   const today = new Date();
   buildPens();
+  // 한 달 칸의 실제 너비(px) — 글자 폭과 비교해서 막대 바깥에 이름을 쓸지 정함
+  const narrow = window.innerWidth <= 640 || document.documentElement.classList.contains('m');
+  const yw = narrow ? 50 : 76;
+  const full = $('overview').clientWidth || Math.min(1180, window.innerWidth) - 120;
+  const mpx = narrow ? Math.max(62, (full - yw) / 12) : Math.max(40, (full - yw) / 12);
   let html = '<div class="g-head" aria-hidden="true"><div class="g-corner"></div><div class="g-months">' +
     MONTHS.map((m) => `<span class="${m === THIS_MONTH ? 'now' : ''}">${m}<small>월</small></span>`).join('') + '</div></div>';
   for (const y of ys) {
     const c = yearCount(y);
     // 계획(달 단위)·기간 블록을 시작 순서대로 줄(lane)에 배치 — 겹치면 아래 줄로
-    const segs = [...yearBlocks(y), ...monthRuns(y)].sort((a, b) => a.s - b.s || (b.e - b.s) - (a.e - a.s) || (a.kind === 'block' ? -1 : 1));
+    // 짧은 기간 블록은 이름을 막대 바깥(오른쪽, 끝이면 왼쪽)에 써서 글자가 안 잘리게 — 그 자리까지 비워 두고 줄 배치
+    const segs = [...yearBlocks(y), ...monthRuns(y)];
+    for (const g of segs) {
+      g.vs = g.s; g.ve = g.e;
+      if (g.kind !== 'block') continue;
+      const tw = textPx(g.b.text), bar = (g.e - g.s) * mpx;
+      if (tw + 12 <= bar) continue;
+      const need = (tw + 8) / mpx;
+      if (g.e + need <= 12) { g.out = 'r'; g.ve = g.e + need; } else { g.out = 'l'; g.vs = Math.max(0, g.s - need); }
+    }
+    segs.sort((a, b) => a.vs - b.vs || (b.ve - b.vs) - (a.ve - a.vs) || (a.kind === 'block' ? -1 : 1));
     const laneEnd = [];
     for (const g of segs) {
-      let l = laneEnd.findIndex((end) => end <= g.s + 1e-6);
+      let l = laneEnd.findIndex((end) => end <= g.vs + 1e-6);
       if (l < 0) { l = laneEnd.length; laneEnd.push(0); }
-      laneEnd[l] = g.e; g.lane = l;
+      laneEnd[l] = g.ve; g.lane = l;
     }
     const pct = (v) => (v / 12) * 100;
+    // 각 줄(lane)을 격자 한 줄로: 글자가 길면 줄바꿈되고 그 줄 높이가 늘어남 (안 잘림)
+    const place = (g) => {
+      const a = Math.floor(g.s + 1e-6), z = Math.max(a + 1, Math.ceil(g.e - 1e-6)), n = z - a;
+      const ml = ((g.s - a) / n) * 100, w = ((g.e - g.s) / n) * 100;
+      return `grid-column:${a + 1} / ${z + 1};grid-row:${g.lane + 1};margin-left:${ml}%;width:${w}%`;
+    };
     const bars = segs.map((g) => {
-      const st = `left:${pct(g.s)}%;--w:${pct(g.e - g.s)}%;--lane:${g.lane}`;
+      const st = place(g);
       if (g.kind === 'block') {
         const b = g.b;
-        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}, 편집"><span>${esc(b.text)}</span></button>`;
+        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}, 편집"><span>${esc(b.text)}</span></button>`;
       }
       const span = g.m1 === g.m2 ? `${g.m1}월` : `${g.m1}~${g.m2}월`;
       return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}</span></button>`;
@@ -137,16 +161,17 @@ function renderOverview() {
     const cells = MONTHS.map((m) => {
       const n = (data.plans[y]?.months[m] || []).length;
       const now = y === THIS_YEAR && m === THIS_MONTH;
-      return `<button type="button" class="cell${now ? ' now' : ''}" data-y="${y}" data-m="${m}" aria-label="${y}년 ${m}월 계획 ${n}개, 편집">${memos[m] ? `<span class="g-memo" title="${esc(memos[m])}">✎ ${esc(memos[m].split('\n')[0])}</span>` : ''}</button>`;
+      return `<button type="button" class="cell${now ? ' now' : ''}" style="grid-column:${m}" data-y="${y}" data-m="${m}" aria-label="${y}년 ${m}월 계획 ${n}개, 편집">${memos[m] ? `<span class="g-memo" title="${esc(memos[m])}">✎ ${esc(memos[m].split('\n')[0])}</span>` : ''}</button>`;
     }).join('');
     const todayLine = y === today.getFullYear() ? `<i class="g-today" style="left:${pct(today.getMonth() + (today.getDate() - 0.5) / dim(y, today.getMonth() + 1))}%" title="오늘"></i>` : '';
     html += `<div class="g-row${y === THIS_YEAR ? ' now' : ''}${segs.length ? '' : ' empty'}" style="--lanes:${laneEnd.length};--memo:${hasMemo ? 1 : 0}">
       <div class="g-year"><button type="button" class="year-link" data-year="${y}" aria-label="${y}년 상세 보기">${y}${c.total ? `<span class="cnt">${c.done}/${c.total}</span>` : ''}</button></div>
-      <div class="g-track"><div class="g-cells">${cells}</div><div class="g-bars">${bars}</div>${todayLine}</div>
+      <div class="g-track" style="grid-template-rows:${laneEnd.length ? `repeat(${laneEnd.length}, auto) ` : ''}minmax(${hasMemo ? 22 : 8}px, 1fr)">${cells}${bars}${todayLine}</div>
     </div>`;
   }
   const ov = $('overview');
   ov.innerHTML = html;
+  ovW = ov.clientWidth;
   // 휴대폰처럼 좁으면 처음 한 번 이번 달이 보이게 옆으로 넘겨 둠
   if (!ovScrolled && ov.parentElement.scrollWidth > ov.parentElement.clientWidth + 4 && ov.offsetParent) {
     ovScrolled = true;
