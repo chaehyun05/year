@@ -132,7 +132,7 @@ function ganttHtml() {
     const segs = [...yearBlocks(y), ...monthRuns(y)];
     for (const g of segs) {
       g.vs = g.s; g.ve = g.e;
-      if (g.kind !== 'block') continue;
+      if (g.kind !== 'block' || narrow) continue;   // 휴대폰은 그냥 막대 안에서 말줄임
       const tw = textPx(g.b.text), bar = (g.e - g.s) * mpx;
       if (tw + 12 <= bar) continue;
       const need = (tw + 8) / mpx;
