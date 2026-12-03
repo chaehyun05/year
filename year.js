@@ -45,7 +45,19 @@ function validate(raw) {
   const DRE = /^\d{4}-\d{2}-\d{2}$/;
   const blocks = (Array.isArray(raw.blocks) ? raw.blocks : []).filter((b) => b && typeof b.text === 'string' && DRE.test(b.from) && DRE.test(b.to)).slice(0, 500)
     .map((b) => ({ id: typeof b.id === 'string' ? b.id : uid(), text: b.text.slice(0, 60), from: b.from <= b.to ? b.from : b.to, to: b.from <= b.to ? b.to : b.from, color: BLOCK_COLORS.includes(b.color) ? b.color : BLOCK_COLORS[0] }));
-  return { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks };
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks };
+  if (raw.__inner) return out;
+  // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
+  const vers = [];
+  for (const v of (Array.isArray(raw.vers) ? raw.vers : []).slice(0, 12)) {
+    if (!v || typeof v.id !== 'string' || vers.some((x) => x.id === v.id)) continue;
+    const name = (typeof v.name === 'string' && v.name.trim() ? v.name.trim() : '버전').slice(0, 30);
+    if (v.id === raw.cur) { vers.push({ id: v.id, name, snap: null }); continue; }
+    const d = v.snap && validate({ __inner: true, years: v.snap.years, plans: v.snap.plans, blocks: v.snap.blocks });
+    if (d) vers.push({ id: v.id, name, snap: { years: d.years, plans: d.plans, blocks: d.blocks } });
+  }
+  if (vers.some((v) => !v.snap)) { out.vers = vers; out.cur = raw.cur; }
+  return out;
 }
 let data = blank();
 const plan = (y) => (data.plans[y] ||= { goal: '', months: {}, memos: {} });
@@ -67,12 +79,6 @@ function tidy() {
 const PENS = ['#FFE14D', '#7DEBB9', '#FFA8CB', '#9DD3FF', '#FFC27A', '#C9B6FF', '#B8EE6A', '#7FE3E8'];
 // 이름마다 색 하나 (처음 나온 순서대로 돌려 씀 → 가까운 계획끼리 색이 덜 겹침, 같은 이름은 어느 해든 같은 색)
 let penMap = new Map();
-function buildPens() {
-  penMap = new Map();
-  for (const y of data.years) for (const m of MONTHS) for (const it of data.plans[y]?.months[m] || []) {
-    const k = it.text.trim(); if (k && !penMap.has(k)) penMap.set(k, PENS[penMap.size % PENS.length]);
-  }
-}
 const penOf = (t) => penMap.get(t) || PENS[0];
 function monthRuns(y) {
   const p = data.plans[y]; if (!p) return [];
@@ -109,10 +115,9 @@ let ovScrolled = false;
 const textPx = (t) => [...t].reduce((w, ch) => w + (/[\u1100-\uFFDC]/.test(ch) ? 12.5 : /\s/.test(ch) ? 3.5 : 7.2), 0);
 let ovW = 0;
 window.addEventListener('resize', () => { const w = $('overview').clientWidth; if (w && Math.abs(w - ovW) > 30) { ovW = w; renderOverview(); } });
-function renderOverview() {
+function ganttHtml() {
   const ys = data.years;
   const today = new Date();
-  buildPens();
   // 한 달 칸의 실제 너비(px) — 글자 폭과 비교해서 막대 바깥에 이름을 쓸지 정함
   const narrow = window.innerWidth <= 640 || document.documentElement.classList.contains('m');
   const yw = narrow ? 50 : 76;
@@ -169,13 +174,98 @@ function renderOverview() {
       <div class="g-track" style="grid-template-rows:${laneEnd.length ? `repeat(${laneEnd.length}, auto) ` : ''}minmax(${hasMemo ? 22 : 8}px, 1fr)">${cells}${bars}${todayLine}</div>
     </div>`;
   }
+  return html;
+}
+/* ---------------- 버전: 연간 계획(월 계획·메모·기간 블록·연도)을 통째로 복제해서 탭처럼 바꿔 보기 ---------------- */
+const VER_KEYS = ['years', 'plans', 'blocks'];
+function ensureVers() {
+  if (!Array.isArray(data.vers) || !data.vers.length || !data.vers.some((v) => v.id === data.cur && !v.snap)) {
+    data.vers = [{ id: uid(), name: '버전 1', snap: null }]; data.cur = data.vers[0].id;
+  }
+}
+const curVer = () => data.vers.find((v) => v.id === data.cur);
+function takeSnap() { return JSON.parse(JSON.stringify({ years: data.years, plans: data.plans, blocks: data.blocks })); }
+function withVer(v, fn) {
+  // 다른 버전 내용을 잠깐 data 자리에 넣고 그림 → 원래대로
+  if (!v.snap) return fn();
+  const keep = {}; for (const k of VER_KEYS) { keep[k] = data[k]; data[k] = v.snap[k]; }
+  try { return fn(); } finally { for (const k of VER_KEYS) data[k] = keep[k]; }
+}
+function switchVer(id) {
+  ensureVers();
+  if (id === data.cur) return;
+  const to = data.vers.find((v) => v.id === id); if (!to?.snap) return;
+  curVer().snap = takeSnap();
+  for (const k of VER_KEYS) data[k] = to.snap[k];
+  to.snap = null; data.cur = id;
+  if (!data.years.includes(curYear)) curYear = data.years.includes(THIS_YEAR) ? THIS_YEAR : data.years[0];
+  commit(); renderAll();
+}
+function dupVer() {
+  ensureVers();
+  if (data.vers.length >= 12) return toast('버전은 12개까지 만들 수 있어요');
+  const src = curVer(), i = data.vers.indexOf(src);
+  const base = src.name.replace(/\s*복사본( \d+)?$/, '');
+  let name = base + ' 복사본', n = 2;
+  while (data.vers.some((v) => v.name === name)) name = `${base} 복사본 ${n++}`;
+  const v = { id: uid(), name, snap: null };
+  src.snap = takeSnap();
+  // 새 버전은 지금 내용 그대로 → 바로 그 버전으로 넘어감 (원본은 그대로 보관)
+  for (const k of VER_KEYS) data[k] = JSON.parse(JSON.stringify(src.snap[k]));
+  data.vers.splice(i + 1, 0, v); data.cur = v.id;
+  commit(); renderAll();
+  toast(`"${src.name}"을(를) 복제해서 "${name}"을(를) 열었어요`);
+}
+function delVer(id) {
+  ensureVers();
+  if (data.vers.length <= 1) return;
+  const i = data.vers.findIndex((v) => v.id === id); if (i < 0) return;
+  const v = data.vers[i];
+  if (id === data.cur) switchVer((data.vers[i + 1] || data.vers[i - 1]).id);
+  const gone = data.vers.splice(i, 1)[0];
+  commit(); renderAll();
+  toast(`"${v.name}" 버전을 지웠어요`, '되돌리기', () => { data.vers.splice(Math.min(i, data.vers.length), 0, gone); commit(); renderAll(); });
+}
+function renameVer(id, name) {
+  const v = data.vers.find((x) => x.id === id); name = name.trim().slice(0, 30);
+  if (v && name && name !== v.name) { v.name = name; commit(); }
+  renderAll();
+}
+let verAll = false;
+try { verAll = localStorage.getItem('myyear-ver-all') === '1'; } catch {}
+function renderVerBar() {
+  const many = data.vers.length > 1;
+  $('ver-bar').innerHTML = '<div class="ver-tabs" role="tablist" aria-label="버전">' + data.vers.map((v) => {
+    const on = v.id === data.cur;
+    return `<div class="ver-tab${on ? ' on' : ''}" data-ver="${esc(v.id)}"><button type="button" class="ver-name" role="tab" aria-selected="${on}" data-ver-go="${esc(v.id)}" title="${on ? '이름 바꾸려면 두 번 누르세요' : esc(v.name) + ' 열기'}">${esc(v.name)}</button>${on ? `<button type="button" class="ver-x" data-ver-ren="${esc(v.id)}" aria-label="${esc(v.name)} 이름 바꾸기" title="이름 바꾸기">✎</button>` : ''}${many ? `<button type="button" class="ver-x" data-ver-del="${esc(v.id)}" aria-label="${esc(v.name)} 버전 지우기" title="버전 지우기">×</button>` : ''}</div>`;
+  }).join('') + '<button type="button" class="ver-plus" data-ver-dup aria-label="지금 버전 복제" title="지금 버전 그대로 복제">＋</button></div>' +
+  (many ? `<button type="button" class="btn small ver-all" data-ver-all aria-pressed="${verAll}">${verAll ? '하나만 보기' : '모두 펼쳐 보기'}</button>` : '');
+  $('ver-dup').textContent = `⧉ "${curVer().name}" 그대로 복제`;
+}
+function renderOverview() {
+  ensureVers();
+  // 이름별 색은 모든 버전을 통틀어 정함 (펼쳐 볼 때 같은 계획은 같은 색)
+  penMap = new Map();
+  for (const v of data.vers) withVer(v, () => {
+    for (const y of data.years) for (const m of MONTHS) for (const it of data.plans[y]?.months[m] || []) {
+      const k = it.text.trim(); if (k && !penMap.has(k)) penMap.set(k, PENS[penMap.size % PENS.length]);
+    }
+  });
+  renderVerBar();
+  const all = verAll && data.vers.length > 1;
+  const list = all ? data.vers : [curVer()];
   const ov = $('overview');
-  ov.innerHTML = html;
+  ov.innerHTML = list.map((v) => {
+    const on = v.id === data.cur;
+    const head = all ? `<div class="g-ver-head"><b>${esc(v.name)}</b>${on ? '<span class="g-ver-now">편집 중</span>' : `<button type="button" class="btn small" data-ver-go="${esc(v.id)}">이 버전 편집</button>`}</div>` : '';
+    return `<section class="g-ver${on ? ' cur' : ''}" data-ver="${esc(v.id)}" aria-label="${esc(v.name)}">${head}${withVer(v, ganttHtml)}</section>`;
+  }).join('');
+  ov.classList.toggle('all', all);
   ovW = ov.clientWidth;
   // 휴대폰처럼 좁으면 처음 한 번 이번 달이 보이게 옆으로 넘겨 둠
   if (!ovScrolled && ov.parentElement.scrollWidth > ov.parentElement.clientWidth + 4 && ov.offsetParent) {
     ovScrolled = true;
-    const cell = ov.querySelector(`.g-row .cell[data-m="${Math.max(1, THIS_MONTH - 1)}"]`);
+    const cell = ov.querySelector(`.g-ver.cur .g-row .cell[data-m="${Math.max(1, THIS_MONTH - 1)}"]`);
     if (cell) ov.parentElement.scrollLeft = cell.offsetLeft - ov.querySelector('.g-year').offsetWidth;
   }
 }
@@ -614,6 +704,19 @@ window.addEventListener('popstate', route);
 
 $('overview').addEventListener('click', (e) => {
   if (suppressClick) { suppressClick = false; return; }
+  const go = e.target.closest('[data-ver-go]'); if (go) return switchVer(go.dataset.verGo);
+  // 펼쳐 보기에서 다른 버전을 누르면 그 버전으로 바꾼 뒤 그 칸을 엶
+  const sec = e.target.closest('.g-ver');
+  if (sec && sec.dataset.ver !== data.cur) {
+    const t = e.target.closest('.year-link, [data-ov-bid], .g-pen, .cell');
+    if (!t) return;
+    const info = { ...t.dataset, cls: t.className, x: e.clientX, rect: t.closest('.g-track')?.getBoundingClientRect() };
+    switchVer(sec.dataset.ver);
+    if (info.year) return goYear(Number(info.year));
+    if (info.ovBid) return openBlock({ id: info.ovBid });
+    if (info.cls.includes('g-pen')) { const m = Math.min(Number(info.m2), Math.max(Number(info.m1), Math.floor(((info.x - info.rect.left) / info.rect.width) * 12) + 1)); return openCell(Number(info.y), m); }
+    return openCell(Number(info.y), Number(info.m));
+  }
   const yl = e.target.closest('.year-link'); if (yl) return goYear(Number(yl.dataset.year));
   const blk = e.target.closest('[data-ov-bid]'); if (blk) return openBlock({ id: blk.dataset.ovBid });
   const pen = e.target.closest('.g-pen');
@@ -629,7 +732,7 @@ $('overview').addEventListener('click', (e) => {
 /* ---------------- 여러 달 끌어서 선택 ---------------- */
 // PC: 마우스로 끌기 · 휴대폰: 칸을 꾹(0.35초) 누른 뒤 끌기 (그냥 밀면 스크롤)
 let sel = null, suppressClick = false, selected = [];
-const cellOf = (x, y) => document.elementsFromPoint(x, y).find((el) => el.matches?.('#overview .cell')) || null;
+const cellOf = (x, y) => document.elementsFromPoint(x, y).find((el) => el.matches?.('#overview .g-ver.cur .cell')) || null;
 function selRange(a, b) {
   const ys = data.years, i1 = ys.indexOf(a.y), i2 = ys.indexOf(b.y);
   const years = ys.slice(Math.min(i1, i2), Math.max(i1, i2) + 1);
@@ -638,10 +741,10 @@ function selRange(a, b) {
   return out;
 }
 function paintSel() {
-  document.querySelectorAll('#overview .cell.sel').forEach((c) => c.classList.remove('sel'));
+  document.querySelectorAll('#overview .g-ver.cur .cell.sel').forEach((c) => c.classList.remove('sel'));
   if (!sel) return;
   selected = selRange(sel.a, sel.b);
-  for (const { y, m } of selected) document.querySelector(`#overview .cell[data-y="${y}"][data-m="${m}"]`)?.classList.add('sel');
+  for (const { y, m } of selected) document.querySelector(`#overview .g-ver.cur .cell[data-y="${y}"][data-m="${m}"]`)?.classList.add('sel');
   const tip = $('sel-tip');
   tip.textContent = rangeText(selected); tip.hidden = selected.length < 2;
 }
@@ -1029,6 +1132,28 @@ async function runLinkImport() {
   try { text = await linkText(linkImport.data); } catch { alert('링크의 계획을 읽지 못했어요. 파일로 불러와 주세요.'); return; }
   importText(text);
 }
+
+/* ---------------- 버전 탭 동작 ---------------- */
+function startRename(id) {
+  const tab = document.querySelector(`#ver-bar .ver-tab[data-ver="${CSS.escape(id)}"]`); if (!tab) return;
+  const v = data.vers.find((x) => x.id === id);
+  tab.innerHTML = `<input class="ver-input" maxlength="30" value="${esc(v.name)}" aria-label="버전 이름">`;
+  const inp = tab.querySelector('input'); inp.focus(); inp.select();
+  let done = false;
+  const fin = (ok) => { if (done) return; done = true; ok ? renameVer(id, inp.value) : renderAll(); };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fin(true); } if (e.key === 'Escape') fin(false); });
+  inp.addEventListener('blur', () => fin(true));
+}
+$('ver-bar').addEventListener('click', (e) => {
+  const t = e.target;
+  const go = t.closest('[data-ver-go]'); if (go) { if (go.dataset.verGo === data.cur) return; return switchVer(go.dataset.verGo); }
+  const ren = t.closest('[data-ver-ren]'); if (ren) return startRename(ren.dataset.verRen);
+  const del = t.closest('[data-ver-del]'); if (del) return delVer(del.dataset.verDel);
+  if (t.closest('[data-ver-dup]')) return dupVer();
+  if (t.closest('[data-ver-all]')) { verAll = !verAll; try { localStorage.setItem('myyear-ver-all', verAll ? '1' : '0'); } catch {} renderOverview(); }
+});
+$('ver-bar').addEventListener('dblclick', (e) => { const n = e.target.closest('.ver-tab.on .ver-name'); if (n) startRename(data.cur); });
+$('ver-dup').addEventListener('click', dupVer);
 
 /* ---------------- 시작 ---------------- */
 const saved = linkImport?.room || localStorage.getItem(ROOM_KEY);

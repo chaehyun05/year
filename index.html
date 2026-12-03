@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=12">
+  <link rel="stylesheet" href="year.css?v=13">
 </head>
 <body>
   <div class="container">
@@ -59,9 +59,11 @@
           </div>
         </div>
         <div class="sheet">
+          <div class="ver-bar" id="ver-bar"></div>
           <div class="overview-scroll">
             <div class="gantt" id="overview" role="group" aria-label="연도별 월 계획표"></div>
           </div>
+          <div class="ver-foot"><button type="button" class="btn" id="ver-dup">⧉ 이 버전 그대로 복제</button><span>복제하면 지금 연간 계획을 그대로 복사한 새 버전이 열려요. 원래 버전은 탭에 그대로 남아요.</span></div>
         </div>
       </section>
 
@@ -225,6 +227,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=6"></script>
-  <script src="year.js?v=gantt2"></script>
+  <script src="year.js?v=ver1"></script>
 </body>
 </html>
