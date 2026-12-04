@@ -1361,7 +1361,7 @@ function qaMonths() {
   const f = $('qa-mfrom').value, t = $('qa-mto').value || f;
   if (!/^\d{4}-\d{2}$/.test(f)) return null;
   const a = strMk(f), b = strMk(t);
-  return b < a ? { err: '끝 달이 시작 달보다 빨라요.' } : { a, b, n: b - a + 1 };
+  return b < a ? { err: '끝이 시작보다 빨라요.' } : { a, b, n: b - a + 1 };
 }
 function qaPreview() {
   const text = $('qa-text').value.trim(), cost = parseWon($('qa-cost').value);
@@ -1409,7 +1409,7 @@ $('qa-form').addEventListener('submit', (e) => {
   if (!text) { toast('계획 이름을 적어 주세요'); return $('qa-text').focus(); }
   if (qaMode() === 'month') {
     const r = qaMonths();
-    if (!r) { toast('시작 달을 골라 주세요'); return $('qa-mfrom').focus(); }
+    if (!r) { toast('시작을 골라 주세요'); return $('qa-mfrom').focus(); }
     if (r.err) { toast(r.err); return $('qa-mto').focus(); }
     if (r.n > 60) { toast('한 번에 60개월까지 넣을 수 있어요'); return; }
     ensureYears(Math.floor(r.a / 12), Math.floor(r.b / 12));
@@ -1426,8 +1426,16 @@ $('qa-form').addEventListener('submit', (e) => {
     commit(); renderAll();
     toast(`"${text}" 기간 블록을 넣었어요`, '되돌리기', () => undo());
   }
-  $('qa-text').value = ''; $('qa-cost').value = ''; qaPreview(); $('qa-text').focus();
+  $('qa-text').value = ''; qaCost(false); qaPreview(); $('qa-text').focus();
 });
+// 금액은 [＋ 금액 추가]를 눌렀을 때만
+function qaCost(on) {
+  $('qa-cost-wrap').hidden = !on; $('qa-cost-btn').hidden = on;
+  if (!on) $('qa-cost').value = '';
+  qaPreview();
+}
+$('qa-cost-btn').addEventListener('click', () => { qaCost(true); $('qa-cost').focus(); });
+$('qa-cost-x').addEventListener('click', () => { qaCost(false); $('qa-cost-btn').focus(); });
 // 휴대폰에서는 처음에 접어 둠
 if (window.innerWidth <= 640) $('quick-add').open = false;
 setTimeout(qaReset, 0);
