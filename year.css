@@ -1127,3 +1127,17 @@ button.mini-tag.warn:hover,button.mini-tag.warn[aria-expanded="true"]{background
 .mini-clash p{margin:0}
 .mini-clash b{font-weight:800}
 @media(max-width:640px){.exam.mini .mini-clash{grid-column:1 / -1;grid-row:4;margin:4px 0 0}}
+
+/* 겹침 상자: 회차만 → ▸ 펼치면 자세히 */
+details.ex-clash{display:block;margin:10px 0 0;padding:8px 12px;border-radius:10px;background:#FFF8EC;color:#6B4300;font-size:13px;line-height:1.55}
+details.ex-clash summary{cursor:pointer;list-style:none;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+details.ex-clash summary::-webkit-details-marker{display:none}
+details.ex-clash summary::before{content:'▸';font-size:11px;color:#B07A1C;transition:transform .15s}
+details.ex-clash[open] summary::before{transform:rotate(90deg)}
+details.ex-clash summary span{font-weight:600}
+details.ex-clash ul{margin:6px 0 0;padding:6px 0 0 17px;border-top:1px dashed #F0D9AE;list-style:none}
+details.ex-clash li{margin:2px 0}
+details.ex-clash li small{color:#9A6B1E}
+.exam.mini details.mini-clash{flex:1 1 100%;margin:2px 0 0 27px}
+@media(max-width:640px){.exam.mini details.mini-clash{margin:4px 0 0}}
+details.ex-clash b{display:inline;margin:0}

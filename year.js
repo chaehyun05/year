@@ -1203,6 +1203,25 @@ const EXAM_PRESETS = [
 const sesEnd = (v) => v.dateTo && v.dateTo > v.date ? v.dateTo : v.date;
 const sesRange = (v) => (v.date ? (sesEnd(v) !== v.date ? `${shortD(v.date)}~${shortD(sesEnd(v))}` : shortD(v.date)) : '날짜 미정');
 // 다른 시험과 시험 날짜가 겹치는 회차 찾기 (친 시험·지난 회차는 빼고)
+// 겹치는 시험 이름만 (중복 없이)
+function sesClashNames(examId, v, pool) {
+  if (!v.date) return [];
+  const a = v.date, b = sesEnd(v), out = [];
+  for (const x of pool) {
+    if (x.id === examId || x.done || out.includes(x.name)) continue;
+    if (x.sessions.some((w) => w.date && w.date <= b && sesEnd(w) >= a && sesEnd(w) >= todayKey())) out.push(x.name);
+  }
+  return out;
+}
+// 겹침 상자: 회차만 보이고, ▸ 누르면 어떤 시험과 겹치는지
+function clashBox(x, clash) {
+  const rows = clash.map(([v]) => [v, sesClashNames(x.id, v, data.exams)]).filter(([, n]) => n.length);
+  if (!rows.length) return '';
+  return `<details class="ex-clash" data-clash-of="${esc(x.id)}"${exClashDetail.has(x.id) ? ' open' : ''}>
+    <summary><b>⚠ 날짜 겹침</b> <span>${rows.map(([v]) => esc(v.label || '회차')).join(' · ')}</span></summary>
+    <ul>${rows.map(([v, n]) => `<li><b>${esc(v.label || '회차')}</b> <small>${mdRange(v.date, v.dateTo)}</small> ↔ ${n.map(esc).join(', ')}</li>`).join('')}</ul>
+  </details>`;
+}
 function sesClashes(examId, v, pool) {
   if (!v.date) return [];
   const a = v.date, b = sesEnd(v), out = [];
@@ -1259,7 +1278,7 @@ function examCard(x) {
       ${clash.length ? `<button type="button" class="mini-tag warn" data-ex-clash aria-expanded="${exClashOpen.has(x.id)}" title="누르면 어떤 시험과 겹치는지 보여요">⚠ 날짜 겹침</button>` : ''}
       ${dd ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${dd}</b>` : ''}
       <span class="mini-btns"><button type="button" class="btn small" data-ex-toggle aria-expanded="false" aria-label="${esc(x.name)} 일정 보기">▾</button><button type="button" class="btn small" data-ex-open>고치기</button></span>
-      ${clash.length && exClashOpen.has(x.id) ? `<div class="mini-clash" role="note">${clash.map(([v, c]) => `<p><b>${esc(v.label || '회차')} ${sesRange(v)}</b> ↔ ${c.map(esc).join(', ')}</p>`).join('')}</div>` : ''}
+      ${clash.length && exClashOpen.has(x.id) ? clashBox(x, clash).replace('class="ex-clash"', 'class="ex-clash mini-clash"') : ''}
     </article>`;
   }
   return `<article class="exam${x.done ? ' done' : ''}${open ? ' open' : ''}" draggable="true" data-exam="${esc(x.id)}" title="${open ? '' : '두 번 누르면 일정이 펼쳐져요'}">
@@ -1270,7 +1289,6 @@ function examCard(x) {
     <h3 class="ex-name">${esc(x.name)}${x.cat && !exTab ? `<span class="ex-cat">📁 ${esc(x.cat)}</span>` : ''}</h3>
     ${nx ? `<p class="ex-next">${x.done ? '시험일' : '다음 시험'} <b>${esc(nx.label || '')} ${sesRange(nx)}</b></p>` : ''}
     ${regOpen ? `<p class="ex-alert open">접수 중 · ${esc(regOpen.label || '')} ${shortD(regOpen.regTo)}까지</p>` : regSoon ? `<p class="ex-alert">${esc(regSoon.label || '')} 접수 ${shortD(regSoon.regFrom)}~${regSoon.regTo ? shortD(regSoon.regTo) : ''}</p>` : ''}
-    ${clash.length ? (open ? `<div class="ex-clash" role="note"><b>⚠ 날짜 겹침</b>${clash.map(([v, c]) => `<p>${esc(v.label || '회차')} ${sesRange(v)} ↔ ${c.map(esc).join(', ')}</p>`).join('')}</div>` : `<p class="ex-clash short">⚠ 다른 시험과 날짜가 겹치는 회차가 ${clash.length}개 있어요</p>`) : ''}
     ${open ? `<div class="ex-more">
     <dl class="ex-facts">
       ${x.studyAvg ? `<div><dt>공부 기간</dt><dd>평균 ${esc(x.studyAvg)}${startHint}</dd></div>` : ''}
@@ -1282,6 +1300,7 @@ function examCard(x) {
     ${x.memo ? `<p class="ex-memo">${esc(x.memo)}</p>` : ''}
     </div>` : ''}
     <div class="ex-btns"><button type="button" class="btn small ex-toggle" data-ex-toggle aria-expanded="${open}">${open ? '접기 ▴' : '일정 보기 ▾'}</button><button type="button" class="btn small ex-edit" data-ex-open>고치기</button></div>
+    ${clash.length ? clashBox(x, clash) : ''}
   </article>`;
 }
 /* 회차 일정 표: 회차 | 접수 | 시험 | 발표 — 지난 회차는 흐리게, 다음 회차는 강조 */
@@ -1411,7 +1430,7 @@ $('ec-today').addEventListener('click', () => { ecMonth = NOW_MK; ecPick = today
 $('ec-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ex-go]'); if (!b) return; exOpen.add(b.dataset.exGo); renderExams(); document.querySelector(`[data-exam="${CSS.escape(b.dataset.exGo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 $('ec-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-ec]'); if (!c) return; ecPick = c.dataset.ec; renderExamCal(); });
 /* 시험 분류 탭: 파일 폴더처럼 모아 보기 */
-const exClashOpen = new Set();
+const exClashOpen = new Set(), exClashDetail = new Set();
 let exGFold = new Set(); try { exGFold = new Set(JSON.parse(localStorage.getItem('myyear-exam-gfold') || '[]')); } catch {}
 let exTab = ''; try { exTab = localStorage.getItem('myyear-exam-tab') || ''; } catch {}
 const UNCAT = '\u0000미분류';
@@ -1700,6 +1719,8 @@ function xtEdit(old) {
   inp.addEventListener('blur', () => fin(true));
 }
 // 시험 카드를 탭으로 끌어다 놓으면 그 분류로 옮김 (PC)
+// 겹침 상자 펼침 상태 기억 (다시 그려도 유지)
+$('exam-list').addEventListener('toggle', (e) => { const d = e.target; if (!d.matches?.('details[data-clash-of]')) return; const id = d.dataset.clashOf; if (d.open) exClashDetail.add(id); else exClashDetail.delete(id); }, true);
 // 전체 탭의 분류 묶음: 접기/탭으로 가기, 묶음에 끌어다 놓기
 $('exam-list').addEventListener('click', (e) => {
   const g = e.target.closest('.ex-group'); if (!g || !e.target.closest('.ex-gh')) return;
