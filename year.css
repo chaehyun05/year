@@ -728,3 +728,5 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .qa-cost-btn{align-self:flex-end}
 .qa-cost{flex:0 0 170px}.qa-cost input{width:100%}
 @media(max-width:640px){.qa-text{flex-basis:100%}.qa-cost-btn,.qa-cost{flex:1 1 100%}}
+.qa-preview[hidden]{display:none}
+.qa-bottom{justify-content:flex-end}
