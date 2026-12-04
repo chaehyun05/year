@@ -991,3 +991,41 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .exam.dragging{opacity:.5}
 #ex-cat{width:100%;box-sizing:border-box}
 @media(max-width:640px){.xt-input{flex-basis:150px;font-size:16px}}
+
+/* 연도별 시험 한눈에 */
+.exam-years-box{margin:0 0 14px;padding:14px 16px;border:1px solid var(--rule);border-radius:16px;background:#fff}
+.xy-title{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.xy-title h3{margin:0;font-size:15px;flex:1;min-width:0}
+.xy-title h3 small{font-size:12px;font-weight:500;color:var(--faint);margin-left:6px}
+.xy-scroll{overflow-x:auto}
+.xy{min-width:680px}
+.xy-head{display:flex;border-bottom:2px solid var(--ink)}
+.xy-head > span{flex:0 0 58px}
+.xy-months{flex:1;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
+.xy-months span{padding:0 0 5px 5px;font-family:"Poppins",sans-serif;font-size:13px;font-weight:600}
+.xy-months span small{font-family:"Noto Sans KR",sans-serif;font-size:10px;color:var(--faint)}
+.xy-months span.now{color:var(--cobalt)}
+.xy-row{display:flex;border-bottom:1px solid var(--rule)}
+.xy-year{flex:0 0 58px;display:flex;align-items:flex-start;gap:2px;padding:8px 4px 0 0}
+.xy-year b{font-family:"Poppins",sans-serif;font-size:15px}
+.xy-row.now .xy-year b{color:var(--cobalt)}
+.xy-del{width:20px;height:20px;border:0;border-radius:5px;background:none;color:var(--faint);cursor:pointer}
+.xy-del:hover{background:#FDECEE;color:var(--danger)}
+.xy-track{position:relative;flex:1;min-width:0}
+.xy-cell{position:absolute;top:0;bottom:0;width:calc(100% / 12);border-left:1px solid #EEF0F5}
+.xy-cell.now{background:#F1F4FF}
+.xy-today{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#E5484D;opacity:.7;z-index:1}
+.xy-empty{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--faint)}
+.xy-bar{position:absolute;height:22px;display:flex;align-items:center;gap:5px;padding:0;border:0;background:none;cursor:pointer;z-index:2;font:inherit;white-space:nowrap}
+.xy-bar i{flex:0 0 auto;width:var(--w);min-width:6px;height:16px;border-radius:5px;background:var(--c);opacity:.35}
+.xy-bar.pick i{opacity:1}
+.xy-bar span{font-size:12px;font-weight:700;color:var(--ink)}
+.xy-bar.pick span{color:var(--c)}
+.xy-bar.past{filter:grayscale(1);opacity:.45}
+.xy-bar:hover span{text-decoration:underline}
+@media(max-width:640px){.exam-years-box{padding:12px 10px}.xy-title h3 small{display:none}}
+.xy-bar{width:var(--w);min-width:6px}
+.xy-bar i{width:100%;min-width:6px}
+.xy-bar span{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%)}
+.xy-bar.side-l span{left:auto;right:calc(100% + 5px)}
+.xy-year,.xy-head > span{position:sticky;left:0;z-index:3;background:#fff}

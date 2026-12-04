@@ -83,7 +83,8 @@ function validate(raw) {
     const penColors = {};
   if (raw.penColors && typeof raw.penColors === 'object') for (const [k, v] of Object.entries(raw.penColors)) if (typeof k === 'string' && k.length <= 200 && PENS.includes(v)) penColors[k] = v;
     const examCats = (Array.isArray(raw.examCats) ? raw.examCats : []).filter((c) => typeof c === 'string' && c.trim()).map((c) => c.trim().slice(0, 30)).filter((c, i, a) => a.indexOf(c) === i).slice(0, 30);
-  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats };
+  const examYears = (Array.isArray(raw.examYears) ? raw.examYears : []).filter((y) => Number.isInteger(y) && y >= 2000 && y <= 2099).filter((y, i, a) => a.indexOf(y) === i).sort((a, b) => a - b).slice(0, 30);
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats, examYears };
   if (raw.__inner) return out;
   // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
   const vers = [];
@@ -1406,8 +1407,60 @@ function renderExamTabs() {
   const tab = (key, label, n, edit) => `<div class="xt${exTab === key ? ' on' : ''}" data-xt="${esc(key)}"><button type="button" class="xt-name" role="tab" aria-selected="${exTab === key}" data-xt-go="${esc(key)}">${key && key !== UNCAT ? '<span class="xt-ico" aria-hidden="true">📁</span>' : ''}${esc(label)}<small>${n}</small></button>${edit && exTab === key ? `<button type="button" class="xt-x" data-xt-ren aria-label="${esc(label)} 이름 바꾸기" title="이름 바꾸기">✎</button><button type="button" class="xt-x" data-xt-del aria-label="${esc(label)} 분류 지우기" title="분류 지우기">×</button>` : ''}</div>`;
   $('exam-tabs').innerHTML = `<div class="xt-list" role="tablist" aria-label="시험 분류">${tab('', '전체', all.length)}${cats.map((c) => tab(c, c, all.filter((x) => x.cat === c).length, true)).join('')}${unc && cats.length ? tab(UNCAT, '미분류', unc) : ''}<button type="button" class="xt-add" data-xt-add title="분류 추가">＋ 분류</button></div>`;
 }
+/* 연도별 시험 한눈에: 가로 1~12월 · 세로 연도, 시험 날짜를 막대로 */
+const EX_COLORS = ['#2340E8', '#E5487D', '#10A37F', '#F06A2C', '#7A4FE0', '#0EA5C6', '#C08A00', '#6B7280'];
+function examYearsShown() {
+  const ys = new Set(data.examYears || []);
+  ys.add(THIS_YEAR);
+  for (const x of examsInTab()) for (const v of x.sessions) if (v.date && sesEnd(v) >= todayKey()) ys.add(Number(v.date.slice(0, 4)));
+  return [...ys].sort((a, b) => a - b);
+}
+function renderExamYears() {
+  const exams = examsInTab(), today = todayKey();
+  const colorOf = (x) => EX_COLORS[(data.exams || []).indexOf(x) % EX_COLORS.length];
+  const ys = examYearsShown();
+  const pos = (k, end) => { const d = dparse(k); return d.getMonth() + (d.getDate() - (end ? 0 : 1)) / dim(d.getFullYear(), d.getMonth() + 1); };
+  let html = '<div class="xy-head" aria-hidden="true"><span></span><div class="xy-months">' + MONTHS.map((m) => `<span class="${m === THIS_MONTH ? 'now' : ''}">${m}<small>월</small></span>`).join('') + '</div></div>';
+  for (const y of ys) {
+    const segs = [];
+    for (const x of exams) for (const v of x.sessions) {
+      if (!v.date) continue;
+      const a = v.date, b = sesEnd(v), ya = Number(a.slice(0, 4)), yb = Number(b.slice(0, 4));
+      if (y < ya || y > yb) continue;
+      const s0 = ya < y ? 0 : pos(a, false), e0 = yb > y ? 12 : pos(b, true);
+      const label = `${x.name} ${v.label || ''}`.trim();
+      segs.push({ x, v, s: s0, e: e0, label, past: b < today, done: x.done });
+    }
+    // 줄 나누기: 막대 + 오른쪽 이름까지 겹치지 않게
+    const tw = ($('exam-years').clientWidth || 1000) - 58, mw = Math.max(30, Math.max(680, tw) / 12);
+    for (const g of segs) {
+      const need = (textPx(g.label + (g.v.pick ? '★ ' : '')) * 1.08 + 16) / mw;   // 이름 칸 폭(달 단위)
+      if (g.e + need <= 12) { g.side = 'r'; g.vs = g.s; g.ve = g.e + need; }
+      else { g.side = 'l'; g.vs = Math.max(0, g.s - need); g.ve = g.e; }
+    }
+    segs.sort((p, q) => p.vs - q.vs);
+    const lanes = [];
+    for (const g of segs) { let l = lanes.findIndex((end) => end <= g.vs + 0.02); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = g.ve; g.lane = l; }
+    const bars = segs.map((g) => `<button type="button" class="xy-bar side-${g.side}${g.v.pick ? ' pick' : ''}${g.past || g.done ? ' past' : ''}" data-ex-go="${esc(g.x.id)}" style="left:${(g.s / 12) * 100}%;--w:${Math.max(0.6, ((g.e - g.s) / 12) * 100)}%;top:${6 + g.lane * 26}px;--c:${colorOf(g.x)}" title="${esc(g.label)} · ${sesRange(g.v)}${g.v.pick ? ' · 응시' : ''}"><i></i><span>${g.v.pick ? '★ ' : ''}${esc(g.label)}</span></button>`).join('');
+    const isNow = y === THIS_YEAR, tpos = isNow ? (pos(today, false) / 12) * 100 : null;
+    html += `<div class="xy-row${isNow ? ' now' : ''}"><div class="xy-year"><b>${y}</b>${!segs.length && (data.examYears || []).includes(y) ? `<button type="button" class="xy-del" data-xy-del="${y}" aria-label="${y}년 줄 빼기" title="줄 빼기">×</button>` : ''}</div>
+      <div class="xy-track" style="height:${Math.max(40, 12 + lanes.length * 26)}px">${MONTHS.map((m) => `<span class="xy-cell${isNow && m === THIS_MONTH ? ' now' : ''}" style="left:${((m - 1) / 12) * 100}%"></span>`).join('')}${tpos != null ? `<i class="xy-today" style="left:${tpos}%"></i>` : ''}${bars}${segs.length ? '' : '<span class="xy-empty">이 해에는 아직 시험 일정이 없어요</span>'}</div></div>`;
+  }
+  $('exam-years').innerHTML = html;
+}
+$('exam-years-box').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-ex-go]');
+  if (go) { exOpen.add(go.dataset.exGo); renderExams(); document.querySelector(`[data-exam="${CSS.escape(go.dataset.exGo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const del = e.target.closest('[data-xy-del]');
+  if (del) { data.examYears = (data.examYears || []).filter((y) => y !== Number(del.dataset.xyDel)); commit(); renderExams(); return; }
+  if (e.target.closest('#xy-add')) {
+    const ys = examYearsShown(); const ny = ys[ys.length - 1] + 1;
+    (data.examYears ||= []).push(ny); data.examYears.sort((a, b) => a - b); commit(); renderExams(); toast(`${ny}년 줄을 추가했어요`);
+  }
+});
 function renderExams() {
   renderExamTabs();
+  renderExamYears();
   renderExamCal();
   const list = examsInTab(); data.exams ||= [];
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';

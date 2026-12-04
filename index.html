@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=42">
+  <link rel="stylesheet" href="year.css?v=45">
 </head>
 <body>
   <div class="container">
@@ -170,6 +170,10 @@
         <div class="table-header"><h2>시험</h2><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
         <nav class="exam-tabs" id="exam-tabs" aria-label="시험 분류"></nav>
         <p class="exam-sum" id="exam-sum"></p>
+        <section class="exam-years-box" id="exam-years-box" aria-label="연도별 시험 한눈에">
+          <div class="xy-title"><h3>연도별 시험 한눈에 <small>★ 응시하는 회차 · 막대를 누르면 그 시험이 펼쳐져요</small></h3><button type="button" class="btn small" id="xy-add">＋ 연도 추가</button></div>
+          <div class="xy-scroll"><div class="xy" id="exam-years"></div></div>
+        </section>
         <details class="exam-cal" id="exam-cal">
           <summary><span class="ec-tri" aria-hidden="true">▶</span> 달력으로 보기</summary>
           <div class="ec-body">
@@ -442,6 +446,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=xtab1"></script>
+  <script src="year.js?v=xy2"></script>
 </body>
 </html>
