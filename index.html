@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=18">
+  <link rel="stylesheet" href="year.css?v=20">
 </head>
 <body>
   <div class="container">
@@ -45,9 +45,10 @@
 
     <main id="app" hidden>
       <nav class="view-tabs" role="tablist" aria-label="화면">
-        <button type="button" role="tab" id="tab-all" aria-selected="true">연도별 한눈에</button>
+        <button type="button" role="tab" id="tab-all" aria-selected="true"><span class="tl">연도별 </span>한눈에</button>
         <button type="button" role="tab" id="tab-year" aria-selected="false">연도 상세</button>
-        <button type="button" role="tab" id="tab-money" aria-selected="false">돈 계획</button>
+        <button type="button" role="tab" id="tab-money" aria-selected="false">돈<span class="tl"> 계획</span></button>
+        <button type="button" role="tab" id="tab-exam" aria-selected="false">시험</button>
         <button type="button" role="tab" id="tab-todo" aria-selected="false">할 일</button>
         <button type="button" role="tab" id="tab-mandal" aria-selected="false">만다라트</button>
       </nav>
@@ -118,6 +119,14 @@
         </div>
         <h3 class="flow-title">달별로 보면</h3>
         <div class="money-flow" id="money-flow"></div>
+      </section>
+
+      <!-- 시험 -->
+      <section class="card" id="view-exam" role="tabpanel" aria-labelledby="tab-exam" hidden>
+        <div class="table-header"><h2>시험</h2><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
+        <p class="exam-sum" id="exam-sum"></p>
+        <div class="exam-list" id="exam-list"></div>
+        <p class="money-empty" id="exam-empty">치고 싶은 시험을 추가해 보세요. 회차별 시험일·접수 기간, 공부 기간, 응시료·학원비, 그 밖에 필요한 내용을 적어 둘 수 있어요.</p>
       </section>
 
       <!-- 3. 할 일 -->
@@ -259,6 +268,53 @@
       </div>
     </div>
   </div>
+  <!-- 시험 편집 -->
+  <div class="modal-backdrop" id="exam-modal" hidden>
+    <div class="modal exam-modal" role="dialog" aria-modal="true" aria-labelledby="exam-title">
+      <form id="exam-form" autocomplete="off">
+        <div class="modal-head"><h3 id="exam-title">시험 추가</h3><button type="button" class="btn icon" id="exam-close" aria-label="닫기">×</button></div>
+        <label class="memo-label" for="ex-name">시험 이름</label>
+        <input type="text" id="ex-name" class="pw-input" maxlength="80" placeholder="예: 정보처리기사, 토익, 한국사능력검정">
+        <label class="ex-donerow"><input type="checkbox" id="ex-donechk"> 이미 친 시험 <small>(목록에서 회색으로 보여요)</small></label>
+
+        <h4>시험 일정 <small>회차마다 시험일·접수 기간</small></h4>
+        <div class="ex-presets" id="ex-presets"></div>
+        <ol class="ses-list" id="ex-ses"></ol>
+        <p class="money-empty" id="ex-ses-empty">아직 회차가 없어요. 위에서 일정 묶음을 누르거나 직접 추가하세요.</p>
+        <button type="button" class="btn" id="ex-ses-add">＋ 회차 직접 추가</button>
+
+        <h4>공부 기간</h4>
+        <div class="block-dates">
+          <label><span class="memo-label">시작</span><input type="date" id="ex-sfrom" class="pw-input"></label>
+          <span class="block-dash">~</span>
+          <label><span class="memo-label">끝</span><input type="date" id="ex-sto" class="pw-input"></label>
+        </div>
+
+        <h4>드는 돈</h4>
+        <div class="ex-costs">
+          <label><span>응시료</span><input type="text" id="ex-fee" class="pw-input won-in" inputmode="numeric" placeholder="0"></label>
+          <label><span>학원비</span><input type="text" id="ex-academy" class="pw-input won-in" inputmode="numeric" placeholder="0"></label>
+          <label><span>교재·기타</span><input type="text" id="ex-etc" class="pw-input won-in" inputmode="numeric" placeholder="0"></label>
+        </div>
+        <input type="text" id="ex-anote" class="pw-input" maxlength="120" placeholder="학원·강의 메모 (예: ○○학원 주말반, 인강 3개월)">
+        <p class="ex-total" id="ex-total"></p>
+
+        <h4>그 밖에 필요한 내용</h4>
+        <ul class="extra-list" id="ex-extra"></ul>
+        <div class="ex-hints" id="ex-hints"></div>
+
+        <label class="memo-label" for="ex-memo">메모</label>
+        <textarea id="ex-memo" rows="3" maxlength="3000" placeholder="자유롭게 적어 두세요"></textarea>
+
+        <p class="form-error" id="exam-error" role="alert"></p>
+        <div class="modal-buttons block-buttons">
+          <button type="button" class="btn danger ghost" id="ex-delete" hidden>삭제</button>
+          <button type="button" class="btn" id="ex-cancel">취소</button>
+          <button type="submit" class="btn primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <!-- 연도 지우기 -->
   <div class="modal-backdrop" id="years-modal" hidden>
     <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="years-title">
@@ -308,6 +364,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=7"></script>
-  <script src="year.js?v=todo2"></script>
+  <script src="year.js?v=exam2"></script>
 </body>
 </html>

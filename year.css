@@ -581,3 +581,87 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
   .td-quick{flex-basis:100%}
   .t-edit input{font-size:16px;max-width:150px}
 }
+
+/* ---------- 시험 ---------- */
+.exam-sum{margin:0 0 14px;font-size:13.5px;color:var(--muted)}
+.exam-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.exam{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--rule);border-radius:16px;background:#fff;box-shadow:0 1px 0 rgba(17,20,51,.03)}
+.exam.done{background:#F4F5F8;border-color:#E6E8EE;color:#9AA0AE}
+.exam.done .ex-name,.exam.done dd,.exam.done .ex-ses b{color:#9AA0AE}
+.exam.done .ex-name{text-decoration:line-through;text-decoration-thickness:1.5px}
+.ex-top{display:flex;align-items:center;gap:8px}
+.ex-done{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer}
+.ex-done input{width:17px;height:17px;accent-color:#8C93A3}
+.ex-d{margin-left:auto;padding:2px 10px;border-radius:999px;background:var(--cobalt-soft);color:var(--cobalt);font-family:"Poppins",sans-serif;font-size:13px}
+.ex-d.soon{background:#FDECEE;color:var(--danger)}
+.ex-name{border:0;background:none;padding:0;text-align:left;font:inherit;font-size:19px;font-weight:900;letter-spacing:-.02em;color:var(--ink);cursor:pointer}
+.ex-name:hover{color:var(--cobalt)}
+.ex-alert{margin:0;padding:6px 10px;border-radius:9px;background:#F3F4F8;font-size:12.5px;font-weight:700;color:var(--muted)}
+.ex-alert.open{background:#E9F7EF;color:var(--done)}
+.ex-clash{padding:8px 10px;border-radius:9px;background:#FFF4E5;color:#8A5300;font-size:12.5px}
+.ex-clash b{display:block;margin-bottom:2px}
+.ex-clash p{margin:2px 0 0;line-height:1.45}
+.ex-facts{margin:0;display:flex;flex-direction:column;gap:5px}
+.ex-facts div{display:flex;gap:10px;font-size:13.5px}
+.ex-facts dt{flex:0 0 62px;color:var(--faint);font-weight:700;font-size:12.5px;padding-top:1px}
+.ex-facts dd{margin:0;flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:600}
+.ex-facts dd small{flex-basis:100%;font-weight:500;font-size:12px;color:var(--muted)}
+.ex-ses{list-style:none;margin:0;padding:8px 0 0;border-top:1px dashed var(--rule);display:flex;flex-direction:column;gap:3px}
+.ex-ses li{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.ex-ses b{flex:0 0 auto;min-width:58px;font-weight:700}
+.ex-ses span{color:var(--muted)}
+.ex-ses em{font-style:normal;font-size:11px;font-weight:700;padding:0 7px;border-radius:999px;background:var(--cobalt-soft);color:var(--cobalt)}
+.ex-ses li.past{color:#B4B9C6}.ex-ses li.past span{color:#B4B9C6;text-decoration:line-through}
+.ex-extra{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.ex-extra span{display:inline-block;min-width:62px;margin-right:8px;color:var(--faint);font-weight:700}
+.ex-edit{align-self:flex-start;margin-top:2px}
+.n-tag.exam{background:#EDE6FF;color:#6B45D8}
+/* 편집 창 */
+.exam-modal{max-width:620px}
+.exam-modal form{display:flex;flex-direction:column;gap:10px}
+.exam-modal h4{margin:12px 0 0;font-size:15px}
+.exam-modal h4 small{font-size:12px;font-weight:500;color:var(--faint);margin-left:4px}
+.ex-donerow{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;cursor:pointer}
+.ex-donerow small{font-weight:500;color:var(--faint)}
+.ex-donerow input{width:18px;height:18px}
+.ex-presets{display:flex;flex-wrap:wrap;gap:8px}
+.preset{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 12px;border:1px solid #CFD6F6;border-radius:12px;background:#F5F7FF;text-align:left;font:inherit;cursor:pointer}
+.preset:hover{border-color:var(--cobalt);background:var(--cobalt-soft)}
+.preset b{font-size:13.5px;color:var(--cobalt)}
+.preset small{font-size:11.5px;color:var(--muted)}
+.preset-copy{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muted)}
+.ses-list,.extra-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ses-row{padding:10px;border:1px solid var(--rule);border-radius:12px;background:#FAFBFD}
+.ses-head{display:flex;align-items:center;gap:8px}
+.ses-label{flex:1;min-width:0;font-weight:700}
+.ses-pick{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;cursor:pointer}
+.ses-del{flex:0 0 30px;height:30px;border:0;border-radius:7px;background:none;color:var(--faint);font-size:18px;cursor:pointer}
+.ses-del:hover{background:#FDECEE;color:var(--danger)}
+.ses-dates{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 8px;margin-top:8px}
+.ses-dates label{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:700;color:var(--muted);min-width:0}
+.ses-dates label small{font-weight:500;color:var(--faint)}
+.ses-dates input{min-width:0;width:100%;box-sizing:border-box;min-height:36px;padding:3px 8px;font-size:14px}
+.ses-clash{margin:8px 0 0;padding:6px 9px;border-radius:8px;background:#FFF4E5;color:#8A5300;font-size:12.5px;line-height:1.45}
+.ses-clash[hidden]{display:none}
+#ex-ses-add{align-self:flex-start}
+.ex-costs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ex-costs label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muted)}
+.ex-costs input{min-width:0;width:100%;box-sizing:border-box;text-align:right}
+.ex-total{margin:0;font-size:13px;font-weight:700;color:var(--cobalt)}
+.extra-row{display:flex;gap:6px}
+.extra-row .ext-label{flex:0 0 120px;min-width:0;font-weight:700}
+.extra-row .ext-value{flex:1;min-width:0}
+.ex-hints{display:flex;flex-wrap:wrap;gap:5px}
+.ex-hints .chip-btn{min-height:30px;padding:2px 10px;font-size:12.5px}
+.exam-modal textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #cdd4e5;border-radius:10px;font:inherit;resize:vertical}
+@media(max-width:640px){
+  .exam-list{grid-template-columns:1fr}
+  .ses-dates{grid-template-columns:1fr 1fr}
+  .ses-dates input,.ex-costs input,.extra-row input{font-size:16px}
+  .ex-costs{grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .extra-row .ext-label{flex-basis:96px}
+  .preset{flex:1 1 100%}
+}
+
+.view-tabs button{white-space:nowrap}
+@media(max-width:640px){.view-tabs .tl{display:none}.view-tabs button{font-size:13px}}
