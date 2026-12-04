@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=40">
+  <link rel="stylesheet" href="year.css?v=41">
 </head>
 <body>
   <div class="container">
@@ -169,6 +169,15 @@
       <section class="card" id="view-exam" role="tabpanel" aria-labelledby="tab-exam" hidden>
         <div class="table-header"><h2>시험</h2><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
         <p class="exam-sum" id="exam-sum"></p>
+        <details class="exam-cal" id="exam-cal">
+          <summary><span class="ec-tri" aria-hidden="true">▶</span> 달력으로 보기</summary>
+          <div class="ec-body">
+            <div class="ec-head"><button type="button" class="btn icon" id="ec-prev" aria-label="이전 달">‹</button><b id="ec-title"></b><button type="button" class="btn icon" id="ec-next" aria-label="다음 달">›</button><button type="button" class="btn small" id="ec-today">이번 달</button></div>
+            <div class="ec-legend"><span class="k-reg">접수</span><span class="k-exam">시험</span><span class="k-result">발표</span></div>
+            <div class="ec-grid" id="ec-grid" role="grid"></div>
+            <div class="ec-day" id="ec-day" aria-live="polite"></div>
+          </div>
+        </details>
         <div id="exam-agenda"></div>
         <div class="exam-list" id="exam-list"></div>
         <p class="money-empty" id="exam-empty">치고 싶은 시험을 추가해 보세요. 회차별 시험일·접수 기간, 공부 기간, 응시료·학원비, 그 밖에 필요한 내용을 적어 둘 수 있어요.</p>
@@ -429,6 +438,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=exo2"></script>
+  <script src="year.js?v=ecal1"></script>
 </body>
 </html>

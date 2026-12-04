@@ -1340,7 +1340,50 @@ function examAgenda() {
     return `<li class="k-${v.kind}${n <= 7 ? ' soon' : ''}"><button type="button" data-ex-go="${esc(v.e)}"><span class="ag-date">${shortD(v.d)}${v.d2 && v.d2 !== v.d ? `~${v.d2.slice(5, 7) === v.d.slice(5, 7) ? Number(v.d2.slice(8)) : md(v.d2)}` : ''}</span><b class="ag-d">${dl}</b><span class="ag-kind">${v.t}</span><span class="ag-name">${esc(v.nm)}${v.pick ? ' · 응시' : ''}</span></button></li>`;
   }).join('')}</ol>${up.length > shown.length ? `<p class="ag-more">그 뒤로 ${up.length - shown.length}개 더 있어요</p>` : ''}</section>`;
 }
+/* 시험 달력: ▶ 누르면 펼쳐지고 다시 누르면 접힘 */
+let ecMonth = NOW_MK, ecPick = null;
+function examEvents() {
+  const ev = [];
+  for (const x of data.exams || []) {
+    if (x.done) continue;
+    for (const v of x.sessions) {
+      const nm = `${x.name} ${v.label || ''}`.trim();
+      if (v.regFrom || v.regTo) ev.push({ a: v.regFrom || v.regTo, b: v.regTo || v.regFrom, kind: 'reg', t: '접수', nm, x });
+      if (v.date) ev.push({ a: v.date, b: sesEnd(v), kind: 'exam', t: '시험', nm, x, pick: v.pick });
+      if (v.result) ev.push({ a: v.result, b: v.result, kind: 'result', t: '발표', nm, x });
+    }
+  }
+  return ev;
+}
+function renderExamCal() {
+  if (!$('exam-cal').open) return;
+  const y = Math.floor(ecMonth / 12), m = (ecMonth % 12) + 1, days = dim(y, m);
+  $('ec-title').textContent = `${y}년 ${m}월`;
+  const first = new Date(y, m - 1, 1).getDay(), today = todayKey(), ev = examEvents();
+  const order = { exam: 0, reg: 1, result: 2 };
+  let cells = ['일', '월', '화', '수', '목', '금', '토'].map((d, i) => `<div class="ec-dow${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${d}</div>`).join('');
+  for (let i = 0; i < first; i++) cells += '<div class="ec-cell blank"></div>';
+  for (let d = 1; d <= days; d++) {
+    const k = dkey(y, m, d), wd = (first + d - 1) % 7;
+    const es = ev.filter((e) => e.a <= k && k <= e.b).sort((p, q) => order[p.kind] - order[q.kind]);
+    const chips = es.slice(0, 3).map((e) => `<span class="ec-chip k-${e.kind}${e.a === k ? ' start' : ''}" title="${esc(e.t + ' · ' + e.nm)}"><i></i>${e.a === k || d === 1 || wd === 0 ? esc(e.x.name) : ''}</span>`).join('');
+    cells += `<button type="button" class="ec-cell${k === today ? ' today' : ''}${ecPick === k ? ' on' : ''}${wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}${es.length ? ' has' : ''}" data-ec="${k}" aria-label="${m}월 ${d}일${es.length ? ', 일정 ' + es.length + '개' : ''}"><span class="ec-n">${d}</span>${chips}${es.length > 3 ? `<span class="ec-moreN">+${es.length - 3}</span>` : ''}</button>`;
+  }
+  $('ec-grid').innerHTML = cells;
+  const pk = ecPick && ecPick.slice(0, 7) === mkStr(ecMonth) ? ecPick : null;
+  if (pk) {
+    const es = ev.filter((e) => e.a <= pk && pk <= e.b).sort((p, q) => order[p.kind] - order[q.kind]);
+    $('ec-day').innerHTML = `<b>${shortD(pk)}</b>` + (es.length ? `<ul>${es.map((e) => `<li class="k-${e.kind}"><em>${e.t}</em>${esc(e.nm)}${e.pick ? ' · 응시' : ''}<small>${e.a === e.b ? shortD(e.a) : `${shortD(e.a)} ~ ${shortD(e.b)}`}</small></li>`).join('')}</ul>` : '<p>이 날은 시험 일정이 없어요.</p>');
+  } else $('ec-day').innerHTML = '<p class="ec-hint">날짜를 누르면 그날 일정이 여기 보여요.</p>';
+}
+try { $('exam-cal').open = localStorage.getItem('myyear-exam-cal') === '1'; } catch {}
+$('exam-cal').addEventListener('toggle', () => { try { localStorage.setItem('myyear-exam-cal', $('exam-cal').open ? '1' : '0'); } catch {} renderExamCal(); });
+$('ec-prev').addEventListener('click', () => { ecMonth--; renderExamCal(); });
+$('ec-next').addEventListener('click', () => { ecMonth++; renderExamCal(); });
+$('ec-today').addEventListener('click', () => { ecMonth = NOW_MK; ecPick = todayKey(); renderExamCal(); });
+$('ec-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-ec]'); if (!c) return; ecPick = c.dataset.ec; renderExamCal(); });
 function renderExams() {
+  renderExamCal();
   const list = data.exams || (data.exams = []);
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';
   const sorted = [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
