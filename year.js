@@ -80,7 +80,9 @@ function validate(raw) {
     extras: (Array.isArray(x.extras) ? x.extras : []).filter((v) => v && (typeof v.label === 'string' || typeof v.value === 'string')).slice(0, 30).map((v) => ({ label: str(v.label, 40), value: str(v.value, 300) })),
     memo: str(x.memo, 3000),
   }));
-  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams };
+    const penColors = {};
+  if (raw.penColors && typeof raw.penColors === 'object') for (const [k, v] of Object.entries(raw.penColors)) if (typeof k === 'string' && k.length <= 200 && PENS.includes(v)) penColors[k] = v;
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors };
   if (raw.__inner) return out;
   // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
   const vers = [];
@@ -103,6 +105,7 @@ const yearCount = (y) => {
   return { total, done };
 };
 function tidy() {
+  ensurePens(true);
   for (const p of Object.values(data.plans)) for (const m of MONTHS) {
     if (p.months[m] && !p.months[m].length) delete p.months[m];
     if (p.memos[m] === '') delete p.memos[m];
@@ -111,10 +114,30 @@ function tidy() {
 
 /* ---------------- 화면: 연도별 한눈에 (가로 = 1~12월, 세로 = 연도) ----------------
    같은 이름 계획이 이어지는 달이면 형광펜처럼 한 줄로 쭉 이어서 그림 */
-const PENS = ['#FFE14D', '#7DEBB9', '#FFA8CB', '#9DD3FF', '#FFC27A', '#C9B6FF', '#B8EE6A', '#7FE3E8'];
+const PENS = ['#FFE14D', '#7DEBB9', '#FFA8CB', '#9DD3FF', '#FFC27A', '#C9B6FF', '#B8EE6A', '#7FE3E8', '#FF9E9E', '#B5C7FF', '#E2C391'];
 // 이름마다 색 하나 (처음 나온 순서대로 돌려 씀 → 가까운 계획끼리 색이 덜 겹침, 같은 이름은 어느 해든 같은 색)
 let penMap = new Map();
-const penOf = (t) => penMap.get(t) || PENS[0];
+const penOf = (t) => data.penColors?.[t] || penMap.get(t) || PENS[0];
+/* 형광펜 색: 이름마다 하나씩 저장(data.penColors). 새 이름은 아직 안 쓰인 색 중에서 랜덤으로,
+   다 쓰였으면 가장 적게 쓰인 색 중에서 랜덤으로. 예전 기록(색이 없던 것)은 나온 순서대로 고정 배정 */
+function pickColor(palette, usedList, random = true) {
+  const cnt = new Map(palette.map((c) => [c, 0]));
+  for (const c of usedList) if (cnt.has(c)) cnt.set(c, cnt.get(c) + 1);
+  const min = Math.min(...cnt.values());
+  const cand = palette.filter((c) => cnt.get(c) === min);
+  return random ? cand[Math.floor(Math.random() * cand.length)] : cand[0];
+}
+function planNames() {
+  const out = [];
+  for (const y of data.years) for (const m of MONTHS) for (const it of data.plans[y]?.months[m] || []) { const k = it.text.trim(); if (k && !out.includes(k)) out.push(k); }
+  return out;
+}
+function ensurePens(random) {
+  const pc = data.penColors || (data.penColors = {});
+  const names = planNames(), live = new Set(names);
+  for (const k of Object.keys(pc)) if (!live.has(k)) delete pc[k];   // 없어진 이름 정리
+  for (const n of names) if (!pc[n]) pc[n] = pickColor(PENS, Object.values(pc), random);
+}
 function monthRuns(y) {
   const p = data.plans[y]; if (!p) return [];
   const byName = new Map();          // 이름 → 달별 [항목들]
@@ -281,11 +304,7 @@ function renderOverview() {
   ensureVers();
   // 이름별 색은 모든 버전을 통틀어 정함 (펼쳐 볼 때 같은 계획은 같은 색)
   penMap = new Map();
-  for (const v of data.vers) withVer(v, () => {
-    for (const y of data.years) for (const m of MONTHS) for (const it of data.plans[y]?.months[m] || []) {
-      const k = it.text.trim(); if (k && !penMap.has(k)) penMap.set(k, PENS[penMap.size % PENS.length]);
-    }
-  });
+  ensurePens(false);
   const all = false;
   const list = all ? data.vers : [curVer()];
   const ov = $('overview');
@@ -309,6 +328,7 @@ let curYear = data.years.includes(THIS_YEAR) ? THIS_YEAR : data.years[0];
 function itemHtml(it, y, m) {
   return `<li class="item${it.done ? ' done' : ''}" data-id="${esc(it.id)}" data-y="${y}" data-m="${m}">
     <input type="checkbox" ${it.done ? 'checked' : ''} aria-label="${esc(it.text)} 완료">
+    <button type="button" class="pen-dot" style="background:${penOf(it.text.trim())}" aria-label="${esc(it.text)} 색 바꾸기" title="색 바꾸기"></button>
     <input type="text" class="txt" value="${esc(it.text)}" maxlength="200" aria-label="계획 내용">
     <input type="text" class="cost" inputmode="numeric" value="${wonInput(it.cost)}" placeholder="₩ 금액" aria-label="${esc(it.text)} 필요한 금액(원)">
     <button type="button" class="del" aria-label="${esc(it.text)} 삭제">×</button></li>`;
@@ -386,12 +406,31 @@ function bindItems(root, rerender) {
   root.addEventListener('input', (e) => {
     if (!e.target.classList.contains('txt')) return;
     const li = e.target.closest('.item'); const { list, idx } = findItem(li);
-    if (idx >= 0 && e.target.value.trim()) { list[idx].text = e.target.value.trim(); commit(); }
+    if (idx >= 0 && e.target.value.trim()) {
+      const old = list[idx].text.trim(), nv = e.target.value.trim(), pc = data.penColors || {};
+      if (pc[old] && !pc[nv]) pc[nv] = pc[old];
+      list[idx].text = nv; commit();
+    }
   });
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.target.classList.contains('txt') || e.target.classList.contains('cost'))) { e.preventDefault(); e.target.blur(); }
   });
   root.addEventListener('click', (e) => {
+    // 색 바꾸기: 점을 누르면 그 줄 아래에 색 고르기가 열림
+    const dot = e.target.closest('.pen-dot');
+    if (dot) {
+      const li = dot.closest('.item'), open = li.nextElementSibling?.classList.contains('pen-pick');
+      root.querySelectorAll('.pen-pick').forEach((x) => x.remove());
+      if (open) return;
+      const { list, idx } = findItem(li); if (idx < 0) return;
+      const name = list[idx].text.trim(), cur = penOf(name);
+      const row = document.createElement('li'); row.className = 'pen-pick';
+      row.innerHTML = `<span>“${esc(name)}” 색</span>` + PENS.map((c) => `<button type="button" class="swatch${c === cur ? ' on' : ''}" data-pen="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c === cur}"></button>`).join('');
+      row.dataset.name = name; li.after(row);
+      return;
+    }
+    const sw = e.target.closest('.pen-pick [data-pen]');
+    if (sw) { const name = sw.closest('.pen-pick').dataset.name; (data.penColors ||= {})[name] = sw.dataset.pen; commit(); rerender(); renderOverview(); toast(`"${name}" 색을 바꿨어요`); return; }
     const del = e.target.closest('.del');
     if (!del) return;
     const li = del.closest('.item'); const { list, idx } = findItem(li);
@@ -759,6 +798,7 @@ const cloud = (() => {
       let local = null;
       try { local = validate(JSON.parse(localStorage.getItem('myyear-cache-' + key) || 'null')); } catch {}
       data = r.data || local || blank();
+      ensurePens(false);
       resetHistory();
       if (!r.data && local) dirty = true;
       localStorage.setItem(ROOM_KEY, name);
@@ -781,7 +821,7 @@ const cloud = (() => {
     try {
       const r = await read();
       if (force || r.revision > revision) {
-        revision = r.revision; data = r.data || blank(); blocked = false; dirty = false; resetHistory();
+        revision = r.revision; data = r.data || blank(); ensurePens(false); blocked = false; dirty = false; resetHistory();
         $('cloud-reload').hidden = true; try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); } catch {}
         renderAll(); renderCell(); status(force ? '최신 기록을 불러왔어요' : '다른 기기의 변경을 반영했어요');
       }
@@ -1354,8 +1394,19 @@ $('redo-btn').addEventListener('click', () => redo());
 /* ---------------- 위쪽 '계획 추가' 상자 (PLAN의 할 일 추가처럼) ---------------- */
 let qaColor = BLOCK_COLORS[0];
 const qaMode = () => document.querySelector('input[name="qa-mode"]:checked').value;
+let qaTouched = false;
+const qaPalette = () => (qaMode() === 'month' ? PENS : BLOCK_COLORS);
+function qaAutoColor() {
+  // 손으로 안 골랐으면: 이미 있는 이름은 그 색, 아니면 안 쓰인 색 중 랜덤
+  if (qaTouched) return;
+  const name = $('qa-text').value.trim();
+  if (qaMode() === 'month') qaColor = data.penColors?.[name] || pickColor(PENS, Object.values(data.penColors || {}));
+  else qaColor = pickColor(BLOCK_COLORS, (data.blocks || []).map((b) => b.color));
+}
 function qaRenderColors() {
-  $('qa-colors').innerHTML = BLOCK_COLORS.map((c) => `<button type="button" class="swatch${c === qaColor ? ' on' : ''}" data-qa-color="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c === qaColor}"></button>`).join('');
+  const pal = qaPalette(); if (!pal.includes(qaColor)) qaAutoColor();
+  $('qa-dot').style.background = qaColor;
+  $('qa-colors').innerHTML = pal.map((c) => `<button type="button" class="swatch${c === qaColor ? ' on' : ''}" data-qa-color="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c === qaColor}"></button>`).join('');
 }
 function qaMonths() {
   const f = $('qa-mfrom').value, t = $('qa-mto').value || f;
@@ -1364,6 +1415,7 @@ function qaMonths() {
   return b < a ? { err: '끝이 시작보다 빨라요.' } : { a, b, n: b - a + 1 };
 }
 function qaPreview() {
+  qaSyncSel();
   const text = $('qa-text').value.trim(), cost = parseWon($('qa-cost').value);
   let msg = '';
   if (qaMode() === 'month') {
@@ -1386,15 +1438,41 @@ function ensureYears(y1, y2) {
   data.years.sort((a, b) => a - b);
 }
 function qaReset() {
-  $('qa-mfrom').value = mkStr(NOW_MK); $('qa-mto').value = '';
+  qaFillSel();
+  $('qa-mfrom').value = mkStr(NOW_MK); $('qa-mto').value = mkStr(NOW_MK);
   const t = todayKey(); $('qa-dfrom').value = t; $('qa-dto').value = '';
   qaRenderColors(); qaPreview();
 }
 document.querySelectorAll('input[name="qa-mode"]').forEach((r) => r.addEventListener('change', () => {
-  const m = qaMode(); $('qa-month-row').hidden = m !== 'month'; $('qa-block-row').hidden = m !== 'block'; qaPreview();
+  const m = qaMode(); $('qa-month-row').hidden = m !== 'month'; $('qa-block-row').hidden = m !== 'block';
+  qaTouched = false; qaAutoColor(); qaRenderColors(); qaPreview();
 }));
 ['qa-text', 'qa-mfrom', 'qa-mto', 'qa-dfrom', 'qa-dto', 'qa-cost'].forEach((id) => { $(id).addEventListener('input', qaPreview); $(id).addEventListener('change', qaPreview); });
-$('qa-colors').addEventListener('click', (e) => { const b = e.target.closest('[data-qa-color]'); if (!b) return; qaColor = b.dataset.qaColor; qaRenderColors(); });
+$('qa-colors').addEventListener('click', (e) => { const b = e.target.closest('[data-qa-color]'); if (!b) return; qaColor = b.dataset.qaColor; qaTouched = true; qaRenderColors(); qaPop(false); $('qa-text').focus(); });
+function qaPop(on) { $('qa-colors-pop').hidden = !on; $('qa-dot').setAttribute('aria-expanded', String(on)); }
+$('qa-dot').addEventListener('click', (e) => { e.preventDefault(); qaPop($('qa-colors-pop').hidden); });
+/* 시작·끝 달: 연도/달 고르기 (키보드로 연도를 칠 때 6자리까지 들어가던 문제 없앰) */
+function qaFillSel() {
+  const ys = new Set(); for (let y = THIS_YEAR - 2; y <= THIS_YEAR + 10; y++) ys.add(y); for (const y of data.years) ys.add(y);
+  const yo = [...ys].sort((a, b) => a - b).map((y) => `<option value="${y}">${y}년</option>`).join('');
+  const mo = MONTHS.map((m) => `<option value="${m}">${m}월</option>`).join('');
+  for (const id of ['qa-mfrom', 'qa-mto']) { $(id + '-y').innerHTML = yo; $(id + '-m').innerHTML = mo; }
+}
+function qaSyncSel() {
+  for (const id of ['qa-mfrom', 'qa-mto']) {
+    const v = $(id).value || $('qa-mfrom').value; if (!/^\d{4}-\d{2}$/.test(v)) continue;
+    const [y, m] = v.split('-').map(Number);
+    if (![...$(id + '-y').options].some((o) => Number(o.value) === y)) qaFillSel();
+    $(id + '-y').value = String(y); $(id + '-m').value = String(m);
+  }
+}
+['qa-mfrom', 'qa-mto'].forEach((id) => ['-y', '-m'].forEach((suf) => $(id + suf).addEventListener('change', () => {
+  $(id).value = `${$(id + '-y').value}-${String($(id + '-m').value).padStart(2, '0')}`;
+  // 시작을 끝보다 뒤로 옮기면 끝도 같이
+  if ($('qa-mto').value && $('qa-mto').value < $('qa-mfrom').value) $('qa-mto').value = $('qa-mfrom').value;
+  qaPreview();
+})));
+$('qa-text').addEventListener('input', () => { const before = qaColor; qaAutoColor(); if (qaColor !== before) qaRenderColors(); });
 document.querySelectorAll('[data-qa]').forEach((b) => b.addEventListener('click', () => {
   const q = b.dataset.qa, y = THIS_YEAR;
   let a = NOW_MK, z = NOW_MK;
@@ -1415,6 +1493,7 @@ $('qa-form').addEventListener('submit', (e) => {
     ensureYears(Math.floor(r.a / 12), Math.floor(r.b / 12));
     const g = uid();
     for (let k = r.a; k <= r.b; k++) items(Math.floor(k / 12), (k % 12) + 1).push({ id: uid(), text, done: false, ...(r.n > 1 ? { g } : {}), ...(cost ? { cost } : {}) });
+    (data.penColors ||= {})[text] = qaColor;
     commit(); renderAll();
     toast(`"${text}"을(를) ${r.n}개월에 넣었어요`, '되돌리기', () => undo());
   } else {
@@ -1426,7 +1505,7 @@ $('qa-form').addEventListener('submit', (e) => {
     commit(); renderAll();
     toast(`"${text}" 기간 블록을 넣었어요`, '되돌리기', () => undo());
   }
-  $('qa-text').value = ''; qaCost(false); qaPreview(); $('qa-text').focus();
+  $('qa-text').value = ''; qaCost(false); qaTouched = false; qaAutoColor(); qaRenderColors(); qaPreview(); $('qa-text').focus();
 });
 // 금액은 [＋ 금액 추가]를 눌렀을 때만
 function qaCost(on) {
@@ -1989,4 +2068,22 @@ if (linkImport && !saved) $('login-status').textContent = '기록방을 열면 �
 const planRoom = localStorage.getItem('myplan-room-name');   // 주간 플래너에서 쓰던 이름 (같은 사이트 주소라 공유됨)
 if (saved) { $('room-name').value = saved; cloud.open(saved); }
 else if (planRoom && document.getElementById('recent-rooms').hidden) { $('room-name').value = planRoom; $('login-status').textContent = '주간 플래너에서 쓰던 이름을 미리 넣어 뒀어요. 맞으면 [기록방 열기]를 누르세요.'; }
+
+/* 날짜·달 칸: 연도를 4자리까지만 (브라우저 기본은 6자리까지 쳐짐) */
+(() => {
+  const fix = (el) => {
+    if (!el || el.dataset.yfix) return; el.dataset.yfix = '1';
+    if (el.type === 'month') { if (!el.min) el.min = '2000-01'; if (!el.max) el.max = '2099-12'; }
+    else if (el.type === 'date') { if (!el.min) el.min = '2000-01-01'; if (!el.max) el.max = '2099-12-31'; }
+  };
+  const all = (root) => root.querySelectorAll?.('input[type=date], input[type=month]').forEach(fix);
+  all(document);
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches?.('input[type=date], input[type=month]')) fix(n); all(n); } }).observe(document.documentElement, { childList: true, subtree: true });
+  // 그래도 이상한 연도가 들어가면 비우고 알려 줌
+  document.addEventListener('change', (e) => {
+    const el = e.target; if (!el.matches?.('input[type=date], input[type=month]') || !el.value) return;
+    const y = Number(el.value.slice(0, 4));
+    if (!(y >= 2000 && y <= 2099) || el.value.length > (el.type === 'month' ? 7 : 10)) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); toast('연도는 2000~2099년 사이 4자리로 넣어 주세요'); }
+  }, true);
+})();
 })();

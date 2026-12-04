@@ -730,3 +730,37 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 @media(max-width:640px){.qa-text{flex-basis:100%}.qa-cost-btn,.qa-cost{flex:1 1 100%}}
 .qa-preview[hidden]{display:none}
 .qa-bottom{justify-content:flex-end}
+
+/* 형광펜 색 점 + 고르기 */
+.item .pen-dot{flex:0 0 16px;width:16px;height:16px;padding:0;border:0;border-radius:5px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(17,20,51,.12)}
+.item .pen-dot:hover{transform:scale(1.15)}
+.pen-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 6px 10px 34px;list-style:none;border-bottom:1px solid var(--rule)}
+.pen-pick span{font-size:12.5px;font-weight:700;color:var(--muted);margin-right:4px}
+.pen-pick .swatch{width:26px;height:26px}
+.pen-pick .swatch.on{outline:3px solid var(--ink);outline-offset:2px}
+.qa-color-field{flex:1 1 auto}
+.qa-colors{flex-wrap:wrap}
+@media(max-width:640px){.qa-color-field{flex-basis:100%}.pen-pick{padding-left:8px}.pen-pick .swatch{width:30px;height:30px}}
+
+/* 계획 추가 상자 정리: 색은 이름 칸 왼쪽 점, 추가 버튼은 기간 줄 끝 */
+.qa-name-wrap{position:relative;display:flex}
+.qa-name-wrap input{width:100%;padding-left:40px!important}
+.qa-dot{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:22px;height:22px;padding:0;border:0;border-radius:7px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(17,20,51,.15)}
+.qa-dot:hover{transform:translateY(-50%) scale(1.1)}
+.qa-colors-pop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-4px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #DCE2F5}
+.qa-colors-pop[hidden]{display:none}
+.qa-colors-pop > span{font-size:12.5px;font-weight:700;color:var(--muted)}
+.qa-colors-pop small{font-weight:500;color:var(--faint)}
+.qa-colors-pop .qa-colors{min-height:0}
+.qa-when{align-items:flex-end}
+.qa-part{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+.qa-part[hidden]{display:none}
+.qa-when .qa-submit{margin-left:auto}
+.qa-ym{display:flex;gap:4px}
+.qa-ym select{min-height:42px;padding:0 8px;border:1px solid #cdd4e5;border-radius:10px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+@media(max-width:640px){
+  .qa-part{flex-basis:100%}
+  #qa-month-row > .qa-field{flex:1 1 100%}
+  .qa-ym select{flex:1;min-width:0;font-size:16px}
+  .qa-when .qa-submit{flex:1 1 100%;margin-left:0}
+}
