@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=41">
+  <link rel="stylesheet" href="year.css?v=42">
 </head>
 <body>
   <div class="container">
@@ -168,6 +168,7 @@
       <!-- 시험 -->
       <section class="card" id="view-exam" role="tabpanel" aria-labelledby="tab-exam" hidden>
         <div class="table-header"><h2>시험</h2><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
+        <nav class="exam-tabs" id="exam-tabs" aria-label="시험 분류"></nav>
         <p class="exam-sum" id="exam-sum"></p>
         <details class="exam-cal" id="exam-cal">
           <summary><span class="ec-tri" aria-hidden="true">▶</span> 달력으로 보기</summary>
@@ -332,6 +333,9 @@
         <div class="modal-head"><h3 id="exam-title">시험 추가</h3><button type="button" class="btn icon" id="exam-close" aria-label="닫기">×</button></div>
         <label class="memo-label" for="ex-name">시험 이름</label>
         <input type="text" id="ex-name" class="pw-input" maxlength="80" placeholder="예: 정보처리기사, 토익, 한국사능력검정">
+        <label class="memo-label" for="ex-cat">분류 <small>탭으로 모아 봐요 · 고르거나 새로 적기</small></label>
+        <input type="text" id="ex-cat" class="pw-input" maxlength="30" list="ex-cat-list" placeholder="예: 자격증, 어학, 공무원">
+        <datalist id="ex-cat-list"></datalist>
         <label class="ex-donerow"><input type="checkbox" id="ex-donechk"> 이미 친 시험 <small>(목록에서 회색으로 보여요)</small></label>
 
         <h4>시험 일정 <small>회차마다 시험일·접수 기간</small></h4>
@@ -438,6 +442,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=ecal1"></script>
+  <script src="year.js?v=xtab1"></script>
 </body>
 </html>

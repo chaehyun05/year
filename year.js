@@ -78,11 +78,12 @@ function validate(raw) {
     sessions: (Array.isArray(x.sessions) ? x.sessions : []).filter((v) => v && typeof v === 'object').slice(0, 30).map((v) => ({
       id: typeof v.id === 'string' ? v.id : uid(), label: str(v.label, 30), date: dOk(v.date), dateTo: dOk(v.dateTo), regFrom: dOk(v.regFrom), regTo: dOk(v.regTo), result: dOk(v.result), pick: !!v.pick })),
     extras: (Array.isArray(x.extras) ? x.extras : []).filter((v) => v && (typeof v.label === 'string' || typeof v.value === 'string')).slice(0, 30).map((v) => ({ label: str(v.label, 40), value: str(v.value, 300) })),
-    memo: str(x.memo, 3000),
+    memo: str(x.memo, 3000), cat: str(x.cat, 30).trim(),
   }));
     const penColors = {};
   if (raw.penColors && typeof raw.penColors === 'object') for (const [k, v] of Object.entries(raw.penColors)) if (typeof k === 'string' && k.length <= 200 && PENS.includes(v)) penColors[k] = v;
-  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors };
+    const examCats = (Array.isArray(raw.examCats) ? raw.examCats : []).filter((c) => typeof c === 'string' && c.trim()).map((c) => c.trim().slice(0, 30)).filter((c, i, a) => a.indexOf(c) === i).slice(0, 30);
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats };
   if (raw.__inner) return out;
   // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
   const vers = [];
@@ -1243,12 +1244,12 @@ function examCard(x) {
   const regSoon = !x.done && !regOpen && x.sessions.filter((v) => v.regFrom && v.regFrom > today).sort((a, b) => a.regFrom.localeCompare(b.regFrom))[0];
   const clash = x.done ? [] : ses.filter((v) => sesEnd(v) >= today).map((v) => [v, sesClashes(x.id, v, data.exams)]).filter(([, c]) => c.length);
   const open = exOpen.has(x.id);
-  return `<article class="exam${x.done ? ' done' : ''}${open ? ' open' : ''}" data-exam="${esc(x.id)}" title="${open ? '' : '두 번 누르면 일정이 펼쳐져요'}">
+  return `<article class="exam${x.done ? ' done' : ''}${open ? ' open' : ''}" draggable="true" data-exam="${esc(x.id)}" title="${open ? '' : '두 번 누르면 일정이 펼쳐져요'}">
     <div class="ex-top">
       <label class="ex-done" title="친 시험이면 체크"><input type="checkbox" data-ex-done ${x.done ? 'checked' : ''} aria-label="${esc(x.name)} 친 시험"><span>${x.done ? '친 시험' : '준비 중'}</span></label>
       ${!x.done && nx ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${nx.date <= today ? '시험 기간' : dLabel(nx.date)}</b>` : ''}
     </div>
-    <h3 class="ex-name">${esc(x.name)}</h3>
+    <h3 class="ex-name">${esc(x.name)}${x.cat && !exTab ? `<span class="ex-cat">📁 ${esc(x.cat)}</span>` : ''}</h3>
     ${nx ? `<p class="ex-next">${x.done ? '시험일' : '다음 시험'} <b>${esc(nx.label || '')} ${sesRange(nx)}</b></p>` : ''}
     ${regOpen ? `<p class="ex-alert open">접수 중 · ${esc(regOpen.label || '')} ${shortD(regOpen.regTo)}까지</p>` : regSoon ? `<p class="ex-alert">${esc(regSoon.label || '')} 접수 ${shortD(regSoon.regFrom)}~${regSoon.regTo ? shortD(regSoon.regTo) : ''}</p>` : ''}
     ${clash.length ? (open ? `<div class="ex-clash" role="note"><b>⚠ 날짜 겹침</b>${clash.map(([v, c]) => `<p>${esc(v.label || '회차')} ${sesRange(v)} ↔ ${c.map(esc).join(', ')}</p>`).join('')}</div>` : `<p class="ex-clash short">⚠ 다른 시험과 날짜가 겹치는 회차가 ${clash.length}개 있어요</p>`) : ''}
@@ -1321,7 +1322,7 @@ function sesTable(x, ses) {
 // 다가오는 일정: 모든 시험의 접수 시작·마감, 시험, 발표를 날짜순으로
 function examAgenda() {
   const today = todayKey(), ev = [];
-  for (const x of data.exams || []) {
+  for (const x of examsInTab()) {
     if (x.done) continue;
     for (const v of x.sessions) {
       const nm = `${x.name} ${v.label || ''}`.trim();
@@ -1344,7 +1345,7 @@ function examAgenda() {
 let ecMonth = NOW_MK, ecPick = null;
 function examEvents() {
   const ev = [];
-  for (const x of data.exams || []) {
+  for (const x of examsInTab()) {
     if (x.done) continue;
     for (const v of x.sessions) {
       const nm = `${x.name} ${v.label || ''}`.trim();
@@ -1382,14 +1383,39 @@ $('ec-prev').addEventListener('click', () => { ecMonth--; renderExamCal(); });
 $('ec-next').addEventListener('click', () => { ecMonth++; renderExamCal(); });
 $('ec-today').addEventListener('click', () => { ecMonth = NOW_MK; ecPick = todayKey(); renderExamCal(); });
 $('ec-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-ec]'); if (!c) return; ecPick = c.dataset.ec; renderExamCal(); });
+/* 시험 분류 탭: 파일 폴더처럼 모아 보기 */
+let exTab = ''; try { exTab = localStorage.getItem('myyear-exam-tab') || ''; } catch {}
+const UNCAT = '\u0000미분류';
+function examCats() {
+  const cats = [...(data.examCats || [])];
+  for (const x of data.exams || []) if (x.cat && !cats.includes(x.cat)) cats.push(x.cat);
+  return cats;
+}
+function examsInTab() {
+  const list = data.exams || [];
+  if (!exTab) return list;
+  if (exTab === UNCAT) return list.filter((x) => !x.cat);
+  return list.filter((x) => x.cat === exTab);
+}
+function setExTab(t) { exTab = t; try { localStorage.setItem('myyear-exam-tab', t); } catch {} renderExams(); }
+function renderExamTabs() {
+  const cats = examCats(), all = data.exams || [];
+  if (exTab && exTab !== UNCAT && !cats.includes(exTab)) exTab = '';
+  const unc = all.filter((x) => !x.cat).length;
+  if (exTab === UNCAT && !unc) exTab = '';
+  const tab = (key, label, n, edit) => `<div class="xt${exTab === key ? ' on' : ''}" data-xt="${esc(key)}"><button type="button" class="xt-name" role="tab" aria-selected="${exTab === key}" data-xt-go="${esc(key)}">${key && key !== UNCAT ? '<span class="xt-ico" aria-hidden="true">📁</span>' : ''}${esc(label)}<small>${n}</small></button>${edit && exTab === key ? `<button type="button" class="xt-x" data-xt-ren aria-label="${esc(label)} 이름 바꾸기" title="이름 바꾸기">✎</button><button type="button" class="xt-x" data-xt-del aria-label="${esc(label)} 분류 지우기" title="분류 지우기">×</button>` : ''}</div>`;
+  $('exam-tabs').innerHTML = `<div class="xt-list" role="tablist" aria-label="시험 분류">${tab('', '전체', all.length)}${cats.map((c) => tab(c, c, all.filter((x) => x.cat === c).length, true)).join('')}${unc && cats.length ? tab(UNCAT, '미분류', unc) : ''}<button type="button" class="xt-add" data-xt-add title="분류 추가">＋ 분류</button></div>`;
+}
 function renderExams() {
+  renderExamTabs();
   renderExamCal();
-  const list = data.exams || (data.exams = []);
+  const list = examsInTab(); data.exams ||= [];
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';
   const sorted = [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
   $('exam-list').innerHTML = sorted.map(examCard).join('');
   $('exam-agenda').innerHTML = examAgenda();
   $('exam-empty').hidden = list.length > 0;
+  $('exam-empty').textContent = (data.exams || []).length ? '이 분류에는 아직 시험이 없어요. [＋ 시험 추가]로 넣거나, 시험 카드를 이 탭으로 끌어다 놓으세요.' : '치고 싶은 시험을 추가해 보세요. 회차별 시험일·접수 기간, 공부 기간, 응시료·학원비, 그 밖에 필요한 내용을 적어 둘 수 있어요.';
   const left = list.filter((x) => !x.done), cost = left.reduce((a, x) => a + (x.fee || 0) + (x.academy || 0) + (x.etcCost || 0), 0);
   $('exam-sum').textContent = list.length ? `준비 중 ${left.length}개 · 친 시험 ${list.length - left.length}개${cost ? ` · 앞으로 드는 돈 ${won(cost)}` : ''}` : '';
 }
@@ -1402,6 +1428,9 @@ function openExam(id) {
   $('exam-title').textContent = x ? '시험 고치기' : '시험 추가';
   $('ex-name').value = exDraft.name; $('ex-donechk').checked = exDraft.done;
   $('ex-savg').value = exDraft.studyAvg || '';
+  if (exDraft._new && exTab && exTab !== UNCAT) exDraft.cat = exTab;
+  $('ex-cat').value = exDraft.cat || '';
+  $('ex-cat-list').innerHTML = examCats().map((c) => `<option value="${esc(c)}"></option>`).join('');
   $('ex-fee').value = wonInput(exDraft.fee); $('ex-academy').value = wonInput(exDraft.academy); $('ex-etc').value = wonInput(exDraft.etcCost);
   $('ex-anote').value = exDraft.academyNote; $('ex-memo').value = exDraft.memo;
   $('ex-delete').hidden = !x; $('exam-error').textContent = '';
@@ -1503,7 +1532,7 @@ $('exam-form').addEventListener('submit', (e) => {
   const sf = exDraft.studyFrom || '', st = exDraft.studyTo || '';
   const bad = exDraft.sessions.find((v) => v.regFrom && v.regTo && v.regTo < v.regFrom);
   if (bad) { $('exam-error').textContent = `${bad.label || '회차'}: 접수 마감이 접수 시작보다 빨라요.`; return; }
-  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, studyFrom: sf, studyTo: st, studyAvg: $('ex-savg').value.trim().slice(0, 40),
+  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, cat: $('ex-cat').value.trim().slice(0, 30), studyFrom: sf, studyTo: st, studyAvg: $('ex-savg').value.trim().slice(0, 40),
     fee: parseWon($('ex-fee').value), academy: parseWon($('ex-academy').value), etcCost: parseWon($('ex-etc').value),
     academyNote: $('ex-anote').value.trim().slice(0, 120), memo: $('ex-memo').value.slice(0, 3000),
     sessions: exDraft.sessions.map((v, i) => ({ ...v, label: (v.label || '').trim() || `${i + 1}회차`, dateTo: v.dateTo && v.date && v.dateTo > v.date ? v.dateTo : '' })),
@@ -1511,6 +1540,7 @@ $('exam-form').addEventListener('submit', (e) => {
   const isNew = x._new; delete x._new;
   const i = data.exams.findIndex((v) => v.id === x.id);
   if (i >= 0) data.exams[i] = x; else data.exams.push(x);
+  if (x.cat && !(data.examCats ||= []).includes(x.cat)) data.examCats.push(x.cat);
   commit(); closeExam(); renderAll();
   toast(isNew ? `"${x.name}" 시험을 추가했어요` : '저장했어요');
 });
@@ -1528,6 +1558,54 @@ $('exam-list').addEventListener('click', (e) => {
   const card = e.target.closest('[data-exam]'); if (!card) return;
   if (e.target.closest('[data-ex-toggle]')) return exToggle(card.dataset.exam);
   if (e.target.closest('[data-ex-open]')) openExam(card.dataset.exam);
+});
+$('exam-tabs').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-xt-go]'); if (go) return setExTab(go.dataset.xtGo);
+  if (e.target.closest('[data-xt-add]')) return xtEdit(null);
+  if (e.target.closest('[data-xt-ren]')) return xtEdit(exTab);
+  if (e.target.closest('[data-xt-del]')) {
+    const c = exTab, n = data.exams.filter((x) => x.cat === c).length;
+    if (n && !confirm(`"${c}" 분류를 지울까요?\n안에 있던 시험 ${n}개는 '미분류'로 옮겨져요. (시험은 그대로)`)) return;
+    data.exams.forEach((x) => { if (x.cat === c) x.cat = ''; });
+    data.examCats = (data.examCats || []).filter((v) => v !== c);
+    commit(); setExTab(''); return;
+  }
+});
+$('exam-tabs').addEventListener('dblclick', (e) => { const t = e.target.closest('.xt.on[data-xt]'); if (t && t.dataset.xt && t.dataset.xt !== UNCAT) xtEdit(t.dataset.xt); });
+// 분류 만들기·이름 바꾸기 (탭 자리에서 바로 적기)
+function xtEdit(old) {
+  const holder = old === null ? $('exam-tabs').querySelector('[data-xt-add]') : $('exam-tabs').querySelector(`.xt[data-xt="${CSS.escape(old)}"]`);
+  if (!holder) return;
+  const inp = document.createElement('input'); inp.className = 'xt-input'; inp.maxLength = 30; inp.placeholder = '분류 이름 (예: 자격증)'; inp.value = old || '';
+  inp.setAttribute('aria-label', '분류 이름');
+  holder.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const fin = (ok) => {
+    if (done) return; done = true;
+    const v = inp.value.trim().slice(0, 30);
+    if (ok && v && v !== old) {
+      if (examCats().includes(v) && old === null) { setExTab(v); return; }
+      data.examCats ||= [];
+      if (old === null) data.examCats.push(v);
+      else { data.examCats = data.examCats.map((c) => (c === old ? v : c)); if (!data.examCats.includes(v)) data.examCats.push(v); data.exams.forEach((x) => { if (x.cat === old) x.cat = v; }); }
+      commit(); setExTab(v); return;
+    }
+    renderExams();
+  };
+  inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); fin(true); } if (ev.key === 'Escape') fin(false); });
+  inp.addEventListener('blur', () => fin(true));
+}
+// 시험 카드를 탭으로 끌어다 놓으면 그 분류로 옮김 (PC)
+$('exam-list').addEventListener('dragstart', (e) => { const c = e.target.closest?.('[data-exam]'); if (!c) return; e.dataTransfer.setData('text/x-exam', c.dataset.exam); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+$('exam-list').addEventListener('dragend', (e) => { e.target.closest?.('[data-exam]')?.classList.remove('dragging'); $('exam-tabs').querySelectorAll('.drop').forEach((t) => t.classList.remove('drop')); });
+$('exam-tabs').addEventListener('dragover', (e) => { const t = e.target.closest('.xt[data-xt]'); if (!t || !e.dataTransfer.types.includes('text/x-exam')) return; e.preventDefault(); $('exam-tabs').querySelectorAll('.drop').forEach((x) => x !== t && x.classList.remove('drop')); t.classList.add('drop'); });
+$('exam-tabs').addEventListener('dragleave', (e) => { const t = e.target.closest('.xt[data-xt]'); if (t && !t.contains(e.relatedTarget)) t.classList.remove('drop'); });
+$('exam-tabs').addEventListener('drop', (e) => {
+  const t = e.target.closest('.xt[data-xt]'); const id = e.dataTransfer.getData('text/x-exam'); if (!t || !id) return;
+  e.preventDefault(); const x = data.exams.find((v) => v.id === id); if (!x) return;
+  const key = t.dataset.xt, cat = key === UNCAT ? '' : key;
+  if (!key) return renderExams();   // '전체'에 놓으면 그대로
+  x.cat = cat; commit(); renderExams(); toast(`"${x.name}"을(를) ${cat || '미분류'}(으)로 옮겼어요`);
 });
 function exToggle(id) { if (exOpen.has(id)) exOpen.delete(id); else exOpen.add(id); renderExams(); }
 // 시험 카드를 두 번 누르면 일정 펼치기/접기 (고치기는 버튼으로)

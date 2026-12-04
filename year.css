@@ -970,3 +970,24 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
   .ec-chip i{flex-basis:7px;height:7px}
   .ec-cell.has{background:#FBFCFF}
 }
+
+/* 시험 분류 탭 (폴더처럼) */
+.exam-tabs{margin:0 0 10px;border-bottom:1px solid var(--rule)}
+.xt-list{display:flex;align-items:flex-end;gap:4px;overflow-x:auto;scrollbar-width:none;padding-top:2px}
+.xt-list::-webkit-scrollbar{display:none}
+.xt{flex:0 0 auto;display:flex;align-items:center;margin-bottom:-1px;border:1px solid var(--rule);border-bottom:0;border-radius:10px 10px 0 0;background:#F3F4F8;color:var(--muted)}
+.xt.on{background:#fff;color:var(--ink);box-shadow:inset 0 3px 0 var(--cobalt)}
+.xt.drop{background:var(--cobalt-soft);box-shadow:inset 0 0 0 2px var(--cobalt)}
+.xt:not(.on):hover{background:#E9ECF5;color:var(--ink)}
+.xt-name{display:flex;align-items:center;gap:5px;border:0;background:none;padding:9px 10px 8px 12px;font:inherit;font-size:13.5px;font-weight:700;color:inherit;cursor:pointer;white-space:nowrap}
+.xt-name small{font-size:11px;font-weight:700;color:var(--faint);margin-left:2px}
+.xt-ico{font-size:13px}
+.xt-x{width:24px;height:24px;margin-right:4px;border:0;border-radius:6px;background:none;color:var(--faint);cursor:pointer;font-size:14px}
+.xt-x:hover{background:#E6E9F2;color:var(--ink)}
+.xt-add{flex:0 0 auto;margin:0 0 4px 4px;border:1px dashed #C9D0EA;border-radius:9px;background:none;padding:6px 10px;font:inherit;font-size:12.5px;font-weight:700;color:var(--cobalt);cursor:pointer;white-space:nowrap}
+.xt-add:hover{background:var(--cobalt-soft)}
+.xt-input{flex:0 0 180px;margin:0 0 4px 4px;padding:6px 10px;border:1px solid var(--cobalt);border-radius:9px;font:inherit;font-size:14px;font-weight:700}
+.ex-cat{margin-left:8px;padding:1px 8px;border-radius:999px;background:#F3F4F8;font-size:11.5px;font-weight:700;color:var(--muted);vertical-align:3px}
+.exam.dragging{opacity:.5}
+#ex-cat{width:100%;box-sizing:border-box}
+@media(max-width:640px){.xt-input{flex-basis:150px;font-size:16px}}
