@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=20">
+  <link rel="stylesheet" href="year.css?v=21">
 </head>
 <body>
   <div class="container">
@@ -23,6 +23,7 @@
         <div class="more-pop">
           <button type="button" class="btn" id="backup-save">백업 파일 저장</button>
           <button type="button" class="btn" id="backup-load">백업 불러오기</button>
+          <button type="button" class="btn" id="room-rename2">기록방 이름 바꾸기</button>
           <button type="button" class="btn" id="room-leave">기록방 나가기</button>
         </div>
       </details>
@@ -178,6 +179,7 @@
         <span id="cloud-status" role="status">클라우드 연결 전</span>
         <button type="button" class="btn small" id="cloud-reload" hidden>최신 기록 불러오기</button>
         <span class="footer-actions">
+          <button type="button" class="btn small" id="room-rename">이름 바꾸기</button>
           <button type="button" class="btn small" id="footer-leave">기록방 나가기</button>
           <button type="button" class="btn small danger ghost" id="room-delete">기록방 완전 삭제</button>
         </span>
@@ -324,6 +326,23 @@
       <div class="modal-buttons"><button type="button" class="btn primary" id="years-done">완료</button></div>
     </div>
   </div>
+  <!-- 기록방 이름 바꾸기 -->
+  <div class="modal-backdrop" id="room-ren-modal" hidden>
+    <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="room-ren-title">
+      <form id="room-ren-form" class="room-del-form">
+        <h3 id="room-ren-title">기록방 이름 바꾸기</h3>
+        <p class="del-desc">지금 이름: <b id="room-ren-old"></b><br>기록은 그대로 새 이름으로 옮겨지고, 옛 이름으로는 더 이상 열리지 않아요. 다른 기기에서는 새 이름으로 열면 돼요.</p>
+        <label class="memo-label" for="room-ren-name">새 이름</label>
+        <input type="text" id="room-ren-name" minlength="2" maxlength="80" autocomplete="off" required>
+        <label class="ren-also"><input type="checkbox" id="room-ren-also" checked> 같은 이름의 <b>PLAN</b> 기록방이 있으면 같이 바꾸기 <small>(가계부 연결이 유지돼요)</small></label>
+        <p class="form-error" id="room-ren-error" role="alert"></p>
+        <div class="modal-buttons">
+          <button type="button" class="btn" id="room-ren-cancel">취소</button>
+          <button type="submit" class="btn primary" id="room-ren-submit">이름 바꾸기</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <!-- 기록방 복제 -->
   <div class="modal-backdrop" id="room-dup-modal" hidden>
     <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="room-dup-title">
@@ -363,7 +382,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="supabase-config.js"></script>
-  <script src="rooms.js?v=9"></script>
-  <script src="year.js?v=exam2"></script>
+  <script src="rooms.js?v=10"></script>
+  <script src="year.js?v=ren1"></script>
 </body>
 </html>

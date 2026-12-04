@@ -796,6 +796,7 @@ const RoomTabs = (() => {
   const active = () => ($('title-room').hidden ? '' : $('title-room').textContent);
   function add(name) { const a = get(); if (!a.includes(name)) { a.push(name); set(a); } render(); }
   function drop(name) { set(get().filter((x) => x !== name)); render(); }
+  function rename(a, b) { const l = get().map((x) => (x === a ? b : x)).filter((x, i, arr) => arr.indexOf(x) === i); set(l); }
   function render() {
     const a = get(), cur = active();
     if (cur && !a.includes(cur)) a.push(cur);
@@ -832,7 +833,7 @@ const RoomTabs = (() => {
     if (e.target.closest('[data-rt-dup]')) return openDup();
   });
   $('login-back').addEventListener('click', () => { $('login').hidden = true; $('app').hidden = false; });
-  return { add, drop, render, get };
+  return { add, drop, render, get, rename };
 })();
 
 function openDup() {
@@ -1254,6 +1255,49 @@ $('exam-list').addEventListener('change', (e) => {
   if (!e.target.matches('[data-ex-done]')) return;
   const x = data.exams.find((v) => v.id === e.target.closest('[data-exam]').dataset.exam); if (!x) return;
   x.done = e.target.checked; commit(); renderAll();
+});
+
+/* ---------------- 기록방 이름 바꾸기 ---------------- */
+function openRename() {
+  $('more-tools').open = false;
+  $('room-ren-old').textContent = $('title-room').textContent;
+  $('room-ren-name').value = $('title-room').textContent; $('room-ren-error').textContent = '';
+  $('room-ren-modal').hidden = false;
+  setTimeout(() => { $('room-ren-name').focus(); $('room-ren-name').select(); }, 30);
+}
+const closeRename = () => { $('room-ren-modal').hidden = true; };
+$('room-rename').addEventListener('click', openRename);
+$('room-rename2').addEventListener('click', openRename);
+$('room-ren-cancel').addEventListener('click', closeRename);
+$('room-ren-modal').addEventListener('click', (e) => { if (e.target === $('room-ren-modal')) closeRename(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('room-ren-modal').hidden) closeRename(); });
+$('room-ren-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const R = window.MyRooms, oldN = $('title-room').textContent;
+  const newN = $('room-ren-name').value.normalize('NFC').trim();
+  const err = (t) => { $('room-ren-error').textContent = t; };
+  if (newN.length < 2 || newN.length > 80) return err('기록방 이름은 2~80자로 입력하세요.');
+  if (newN === oldN) return closeRename();
+  if (!R?.moveRoom) return err('잠시 후 다시 시도해 주세요.');
+  $('room-ren-submit').disabled = true; err('');
+  try {
+    await cloud.flush();
+    const also = $('room-ren-also').checked && (await R.roomExists('plan', oldN));
+    // 옮기기 전에 새 이름이 비어 있는지 먼저 다 확인
+    if (!(await R.nameFree('year', newN))) throw Error(`"${newN}"은(는) 이미 있는 YEAR 기록방 이름이에요.`);
+    if (also && !(await R.nameFree('plan', newN))) throw Error(`"${newN}"은(는) 이미 있는 PLAN 기록방 이름이에요. PLAN은 빼고 바꾸려면 체크를 끄세요.`);
+    await R.moveRoom('year', oldN, newN);
+    let planMsg = '';
+    if (also) { try { await R.moveRoom('plan', oldN, newN); planMsg = ' (PLAN도 같이)'; } catch (x) { planMsg = ' — PLAN은 못 바꿨어요: ' + x.message; } }
+    try { localStorage.removeItem(cloud.cacheKey()); } catch {}
+    RoomTabs.rename(oldN, newN);
+    R.rename(oldN, newN);
+    if (also) { try { if (localStorage.getItem('myplan-room-name') === oldN) localStorage.setItem('myplan-room-name', newN); } catch {} }
+    closeRename();
+    await cloud.open(newN, true);
+    toast(`기록방 이름을 "${newN}"(으)로 바꿨어요${planMsg}`);
+  } catch (x) { err('바꾸지 못했어요: ' + x.message); }
+  finally { $('room-ren-submit').disabled = false; }
 });
 
 /* ---------------- 이벤트 ---------------- */

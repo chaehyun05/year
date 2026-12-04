@@ -665,3 +665,7 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 
 .view-tabs button{white-space:nowrap}
 @media(max-width:640px){.view-tabs .tl{display:none}.view-tabs button{font-size:13px}}
+.ren-also{display:flex;align-items:flex-start;gap:8px;margin-top:4px;font-size:13px;line-height:1.45;cursor:pointer}
+.ren-also input{margin-top:2px;width:17px;height:17px;flex:0 0 auto}
+.ren-also small{color:var(--faint)}
+#room-ren-name{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;border:1px solid #cdd4e5;border-radius:10px;font:inherit;font-size:16px}
