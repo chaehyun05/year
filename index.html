@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=38">
+  <link rel="stylesheet" href="year.css?v=39">
 </head>
 <body>
   <div class="container">
@@ -331,11 +331,10 @@
         <p class="money-empty" id="ex-ses-empty">아직 회차가 없어요. 위에서 일정 묶음을 누르거나 직접 추가하세요.</p>
         <button type="button" class="btn" id="ex-ses-add">＋ 회차 직접 추가</button>
 
-        <h4>공부 기간</h4>
-        <div class="block-dates">
-          <label><span class="memo-label">시작</span><input type="date" id="ex-sfrom" class="pw-input"></label>
-          <span class="block-dash">~</span>
-          <label><span class="memo-label">끝</span><input type="date" id="ex-sto" class="pw-input"></label>
+        <h4>평균 공부 기간 <small>보통 얼마나 걸리는지 · 다음 시험에서 거꾸로 세서 언제 시작하면 될지 알려 줘요</small></h4>
+        <div class="savg-row">
+          <input type="text" id="ex-savg" class="pw-input" maxlength="40" placeholder="예: 3개월, 2~3개월, 6주" aria-label="평균 공부 기간">
+          <div class="savg-chips" role="group" aria-label="빠른 입력"><button type="button" class="chip-btn" data-savg="2주">2주</button><button type="button" class="chip-btn" data-savg="1개월">1개월</button><button type="button" class="chip-btn" data-savg="2개월">2개월</button><button type="button" class="chip-btn" data-savg="3개월">3개월</button><button type="button" class="chip-btn" data-savg="6개월">6개월</button></div>
         </div>
 
         <h4>드는 돈</h4>
@@ -430,6 +429,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=pool1"></script>
+  <script src="year.js?v=savg1"></script>
 </body>
 </html>

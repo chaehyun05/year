@@ -907,3 +907,10 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .n-left.neg{color:var(--danger)}
 .need.short{background:#FFF7F7}
 .need.short .n-cost{color:var(--danger)}
+.savg-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.savg-row input{flex:0 1 220px;min-width:0}
+.savg-chips{display:flex;gap:4px;flex-wrap:wrap}
+.savg-chips .chip-btn{min-height:32px;padding:2px 11px;font-size:12.5px}
+.ex-facts .sh{font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--cobalt-soft);color:var(--cobalt)}
+.ex-facts .sh.late{background:#FDECEE;color:var(--danger)}
+@media(max-width:640px){.savg-row input{flex:1 1 100%;font-size:16px}}

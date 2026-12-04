@@ -73,7 +73,7 @@ function validate(raw) {
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const exams = (Array.isArray(raw.exams) ? raw.exams : []).filter((x) => x && typeof x.name === 'string' && x.name.trim()).slice(0, 100).map((x) => ({
     id: typeof x.id === 'string' ? x.id : uid(), name: x.name.slice(0, 80), done: !!x.done,
-    studyFrom: dOk(x.studyFrom), studyTo: dOk(x.studyTo),
+    studyFrom: dOk(x.studyFrom), studyTo: dOk(x.studyTo), studyAvg: str(x.studyAvg, 40),
     fee: okWon(x.fee) ? x.fee : 0, academy: okWon(x.academy) ? x.academy : 0, etcCost: okWon(x.etcCost) ? x.etcCost : 0, academyNote: str(x.academyNote, 120),
     sessions: (Array.isArray(x.sessions) ? x.sessions : []).filter((v) => v && typeof v === 'object').slice(0, 30).map((v) => ({
       id: typeof v.id === 'string' ? v.id : uid(), label: str(v.label, 30), date: dOk(v.date), dateTo: dOk(v.dateTo), regFrom: dOk(v.regFrom), regTo: dOk(v.regTo), result: dOk(v.result), pick: !!v.pick })),
@@ -976,7 +976,9 @@ function needs() {
     const ses = examNext(x);
     const at = (k) => { const d = dparse(k); return { y: d.getFullYear(), m: d.getMonth() + 1, mk: mkOf(d.getFullYear(), d.getMonth() + 1) }; };
     const base = x.studyFrom || ses?.date || todayKey();
-    if (x.academy) out.push({ key: 'xa:' + x.id, exam: x.id, text: `${x.name} 학원비`, ...at(x.studyFrom || base), cost: x.academy, done: x.done });
+    let studyStart = x.studyFrom;
+    if (!studyStart && ses?.date && studyDays(x.studyAvg)) { const d = dparse(ses.date); d.setDate(d.getDate() - studyDays(x.studyAvg)); studyStart = dkey(d.getFullYear(), d.getMonth() + 1, d.getDate()); if (studyStart < todayKey()) studyStart = todayKey(); }
+    if (x.academy) out.push({ key: 'xa:' + x.id, exam: x.id, text: `${x.name} 학원비`, ...at(studyStart || base), cost: x.academy, done: x.done });
     const fe = (x.fee || 0) + (x.etcCost || 0);
     if (fe) out.push({ key: 'xf:' + x.id, exam: x.id, text: `${x.name} ${x.fee && x.etcCost ? '응시료·기타' : x.fee ? '응시료' : '기타 비용'}`, ...at(ses?.regFrom || ses?.date || base), cost: fe, done: x.done });
   }
@@ -1212,10 +1214,28 @@ function examNext(x) {
   return ss.find((v) => v.pick && sesEnd(v) >= today) || ss.find((v) => sesEnd(v) >= today) || ss.find((v) => v.pick) || null;
 }
 const dLabel = (k) => { const n = dayDiff(todayKey(), k); return n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `D+${-n}`; };
+// "3개월", "2~3개월", "6주", "45일", "1.5달" → 날짜 수 (범위면 큰 쪽)
+function studyDays(t) {
+  if (!t) return 0;
+  const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number); if (!nums.length) return 0;
+  const n = Math.max(...nums);
+  if (/주/.test(t)) return Math.round(n * 7);
+  if (/일/.test(t) && !/개월|달|월/.test(t)) return Math.round(n);
+  if (/년/.test(t)) return Math.round(n * 365);
+  return Math.round(n * 30.4);
+}
 function examCard(x) {
   const nx = examNext(x), today = todayKey();
   const cost = (x.fee || 0) + (x.academy || 0) + (x.etcCost || 0);
-  const study = x.studyFrom || x.studyTo ? `${x.studyFrom ? shortD(x.studyFrom) : ''} ~ ${x.studyTo ? shortD(x.studyTo) : ''}` : '';
+  const study = '';
+  // 평균 공부 기간 → 다음 시험까지 거꾸로 세서 언제 시작하면 되는지
+  const avgDays = studyDays(x.studyAvg);
+  let startHint = '';
+  if (avgDays && nx?.date && !x.done) {
+    const d = dparse(nx.date); d.setDate(d.getDate() - avgDays);
+    const k = dkey(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    startHint = k <= today ? '<em class="sh late">지금 시작해야 해요</em>' : `<em class="sh">${shortD(k)}쯤 시작 (${dLabel(k)})</em>`;
+  }
   let studyPct = null;
   if (x.studyFrom && x.studyTo && !x.done) { const all = dayDiff(x.studyFrom, x.studyTo) + 1; studyPct = Math.min(100, Math.max(0, Math.round(((dayDiff(x.studyFrom, today) + 1) / all) * 100))); }
   const ses = x.sessions.slice().sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -1232,6 +1252,7 @@ function examCard(x) {
     ${clash.length ? `<div class="ex-clash" role="note"><b>⚠ 날짜 겹침</b>${clash.map(([v, c]) => `<p>${esc(v.label || '회차')} ${sesRange(v)} ↔ ${c.map(esc).join(', ')}</p>`).join('')}</div>` : ''}
     <dl class="ex-facts">
       ${nx ? `<div><dt>${x.done ? '시험일' : '다음 시험'}</dt><dd>${esc(nx.label || '')} ${sesRange(nx)}</dd></div>` : ''}
+      ${x.studyAvg ? `<div><dt>공부 기간</dt><dd>평균 ${esc(x.studyAvg)}${startHint}</dd></div>` : ''}
       ${study ? `<div><dt>공부 기간</dt><dd>${study}${studyPct != null ? `<i class="t-bar"><i style="width:${studyPct}%"></i></i>` : ''}</dd></div>` : ''}
       ${cost ? `<div><dt>드는 돈</dt><dd>${won(cost)}<small>${[x.fee ? `응시료 ${wonShort(x.fee)}` : '', x.academy ? `학원 ${wonShort(x.academy)}` : '', x.etcCost ? `기타 ${wonShort(x.etcCost)}` : ''].filter(Boolean).join(' · ')}</small></dd></div>` : ''}
     </dl>
@@ -1330,10 +1351,10 @@ let exDraft = null;
 const EX_EXTRA_HINTS = ['목표 점수', '시험 장소', '준비물', '접수 사이트', '교재', '합격 기준'];
 function openExam(id) {
   const x = id && data.exams.find((v) => v.id === id);
-  exDraft = x ? JSON.parse(JSON.stringify(x)) : { id: uid(), name: '', done: false, studyFrom: '', studyTo: '', fee: 0, academy: 0, etcCost: 0, academyNote: '', sessions: [], extras: [], memo: '', _new: true };
+  exDraft = x ? JSON.parse(JSON.stringify(x)) : { id: uid(), name: '', done: false, studyFrom: '', studyTo: '', studyAvg: '', fee: 0, academy: 0, etcCost: 0, academyNote: '', sessions: [], extras: [], memo: '', _new: true };
   $('exam-title').textContent = x ? '시험 고치기' : '시험 추가';
   $('ex-name').value = exDraft.name; $('ex-donechk').checked = exDraft.done;
-  $('ex-sfrom').value = exDraft.studyFrom; $('ex-sto').value = exDraft.studyTo;
+  $('ex-savg').value = exDraft.studyAvg || '';
   $('ex-fee').value = wonInput(exDraft.fee); $('ex-academy').value = wonInput(exDraft.academy); $('ex-etc').value = wonInput(exDraft.etcCost);
   $('ex-anote').value = exDraft.academyNote; $('ex-memo').value = exDraft.memo;
   $('ex-delete').hidden = !x; $('exam-error').textContent = '';
@@ -1396,6 +1417,7 @@ function exTotal() {
 }
 const closeExam = () => { $('exam-modal').hidden = true; exDraft = null; };
 $('exam-add').addEventListener('click', () => openExam(null));
+document.querySelectorAll('[data-savg]').forEach((b) => b.addEventListener('click', () => { $('ex-savg').value = b.dataset.savg; }));
 $('exam-close').addEventListener('click', closeExam);
 $('ex-cancel').addEventListener('click', closeExam);
 $('exam-modal').addEventListener('mousedown', (e) => { if (e.target === $('exam-modal')) closeExam(); });
@@ -1431,11 +1453,10 @@ $('exam-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $('ex-name').value.trim();
   if (!name) { $('exam-error').textContent = '시험 이름을 적어 주세요.'; return $('ex-name').focus(); }
-  const sf = $('ex-sfrom').value, st = $('ex-sto').value;
-  if (sf && st && st < sf) { $('exam-error').textContent = '공부 끝나는 날이 시작보다 빨라요.'; return $('ex-sto').focus(); }
+  const sf = exDraft.studyFrom || '', st = exDraft.studyTo || '';
   const bad = exDraft.sessions.find((v) => v.regFrom && v.regTo && v.regTo < v.regFrom);
   if (bad) { $('exam-error').textContent = `${bad.label || '회차'}: 접수 마감이 접수 시작보다 빨라요.`; return; }
-  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, studyFrom: sf, studyTo: st,
+  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, studyFrom: sf, studyTo: st, studyAvg: $('ex-savg').value.trim().slice(0, 40),
     fee: parseWon($('ex-fee').value), academy: parseWon($('ex-academy').value), etcCost: parseWon($('ex-etc').value),
     academyNote: $('ex-anote').value.trim().slice(0, 120), memo: $('ex-memo').value.slice(0, 3000),
     sessions: exDraft.sessions.map((v, i) => ({ ...v, label: (v.label || '').trim() || `${i + 1}회차`, dateTo: v.dateTo && v.date && v.dateTo > v.date ? v.dateTo : '' })),
