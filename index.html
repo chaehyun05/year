@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=45">
+  <link rel="stylesheet" href="year.css?v=46">
 </head>
 <body>
   <div class="container">
@@ -170,10 +170,21 @@
         <div class="table-header"><h2>시험</h2><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
         <nav class="exam-tabs" id="exam-tabs" aria-label="시험 분류"></nav>
         <p class="exam-sum" id="exam-sum"></p>
-        <section class="exam-years-box" id="exam-years-box" aria-label="연도별 시험 한눈에">
-          <div class="xy-title"><h3>연도별 시험 한눈에 <small>★ 응시하는 회차 · 막대를 누르면 그 시험이 펼쳐져요</small></h3><button type="button" class="btn small" id="xy-add">＋ 연도 추가</button></div>
-          <div class="xy-scroll"><div class="xy" id="exam-years"></div></div>
-        </section>
+        <details class="exam-years-box fold" id="exam-years-box" open>
+          <summary><span class="ec-tri" aria-hidden="true">▶</span> 연도별 시험 한눈에 <small>언제 어떤 시험을 볼지 직접 넣어요</small></summary>
+          <div class="fold-body">
+            <form class="xp-form" id="xp-form" autocomplete="off">
+              <label class="qa-field xp-name"><span>시험</span><input type="text" id="xp-text" maxlength="60" list="xp-names" placeholder="시험 이름을 적거나 고르세요"><datalist id="xp-names"></datalist></label>
+              <label class="qa-field"><span>시작</span><input type="text" class="qa-typed" id="xp-from-t" data-for="xp-from" data-kind="m" inputmode="numeric" maxlength="7" placeholder="2027.03" aria-label="시작 (연도.달)"><input type="hidden" id="xp-from"></label>
+              <span class="qa-dash">~</span>
+              <label class="qa-field"><span>끝 <small>비우면 한 달</small></span><input type="text" class="qa-typed" id="xp-to-t" data-for="xp-to" data-kind="m" inputmode="numeric" maxlength="7" placeholder="2027.05" aria-label="끝 (연도.달)"><input type="hidden" id="xp-to"></label>
+              <button type="submit" class="btn primary">추가</button>
+              <button type="button" class="btn small xy-add" id="xy-add">＋ 연도 줄</button>
+            </form>
+            <div class="xy-scroll"><div class="xy" id="exam-years"></div></div>
+            <div class="xp-sel" id="xp-sel" hidden></div>
+          </div>
+        </details>
         <details class="exam-cal" id="exam-cal">
           <summary><span class="ec-tri" aria-hidden="true">▶</span> 달력으로 보기</summary>
           <div class="ec-body">
@@ -181,9 +192,11 @@
             <div class="ec-legend"><span class="k-reg">접수</span><span class="k-exam">시험</span><span class="k-result">발표</span></div>
             <div class="ec-grid" id="ec-grid" role="grid"></div>
             <div class="ec-day" id="ec-day" aria-live="polite"></div>
+            <div class="ec-list" id="ec-list"></div>
           </div>
         </details>
-        <div id="exam-agenda"></div>
+        <details class="fold agenda-fold" id="agenda-fold" open><summary><span class="ec-tri" aria-hidden="true">▶</span> 다가오는 일정</summary><div id="exam-agenda"></div></details>
+        <div class="ex-list-bar"><button type="button" class="btn small" id="ex-open-all">모두 펼치기</button><button type="button" class="btn small" id="ex-close-all">모두 접기</button></div>
         <div class="exam-list" id="exam-list"></div>
         <p class="money-empty" id="exam-empty">치고 싶은 시험을 추가해 보세요. 회차별 시험일·접수 기간, 공부 기간, 응시료·학원비, 그 밖에 필요한 내용을 적어 둘 수 있어요.</p>
       </section>
@@ -446,6 +459,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=xy2"></script>
+  <script src="year.js?v=xp1"></script>
 </body>
 </html>

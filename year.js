@@ -84,7 +84,10 @@ function validate(raw) {
   if (raw.penColors && typeof raw.penColors === 'object') for (const [k, v] of Object.entries(raw.penColors)) if (typeof k === 'string' && k.length <= 200 && PENS.includes(v)) penColors[k] = v;
     const examCats = (Array.isArray(raw.examCats) ? raw.examCats : []).filter((c) => typeof c === 'string' && c.trim()).map((c) => c.trim().slice(0, 30)).filter((c, i, a) => a.indexOf(c) === i).slice(0, 30);
   const examYears = (Array.isArray(raw.examYears) ? raw.examYears : []).filter((y) => Number.isInteger(y) && y >= 2000 && y <= 2099).filter((y, i, a) => a.indexOf(y) === i).sort((a, b) => a - b).slice(0, 30);
-  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats, examYears };
+  const MK = /^\d{4}-\d{2}$/;
+  const examPlan = (Array.isArray(raw.examPlan) ? raw.examPlan : []).filter((p) => p && typeof p.text === 'string' && p.text.trim() && MK.test(p.from)).slice(0, 200)
+    .map((p) => ({ id: typeof p.id === 'string' ? p.id : uid(), text: p.text.trim().slice(0, 60), from: p.from, to: MK.test(p.to) && p.to >= p.from ? p.to : p.from, color: EX_COLORS.includes(p.color) ? p.color : EX_COLORS[0] }));
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats, examYears, examPlan };
   if (raw.__inner) return out;
   // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
   const vers = [];
@@ -1335,9 +1338,9 @@ function examAgenda() {
   // 같은 시험은 가장 가까운 접수 하나, 시험 하나만
   const seen = new Set();
   const up = ev.filter((v) => (v.d2 || v.d) >= today).sort((a, b) => a.d.localeCompare(b.d) || a.nm.localeCompare(b.nm)).filter((v) => v.kind !== 'result' && !seen.has(v.e + v.kind) && seen.add(v.e + v.kind));
-  if (!up.length) return '';
+  if (!up.length) return '<p class="money-empty" style="padding:0 16px 12px">다가오는 시험 일정이 없어요.</p>';
   const shown = up.slice(0, 8);
-  return `<section class="agenda" aria-label="다가오는 시험 일정"><h3>다가오는 일정</h3><ol>${shown.map((v) => {
+  return `<section class="agenda" aria-label="다가오는 시험 일정"><ol>${shown.map((v) => {
     const n = dayDiff(today, v.d), dl = v.d <= today ? (v.d2 ? (v.kind === 'reg' ? '접수 중' : '진행 중') : '오늘') : `D-${n}`;
     return `<li class="k-${v.kind}${n <= 7 ? ' soon' : ''}"><button type="button" data-ex-go="${esc(v.e)}"><span class="ag-date">${shortD(v.d)}${v.d2 && v.d2 !== v.d ? `~${v.d2.slice(5, 7) === v.d.slice(5, 7) ? Number(v.d2.slice(8)) : md(v.d2)}` : ''}</span><b class="ag-d">${dl}</b><span class="ag-kind">${v.t}</span><span class="ag-name">${esc(v.nm)}${v.pick ? ' · 응시' : ''}</span></button></li>`;
   }).join('')}</ol>${up.length > shown.length ? `<p class="ag-more">그 뒤로 ${up.length - shown.length}개 더 있어요</p>` : ''}</section>`;
@@ -1376,13 +1379,22 @@ function renderExamCal() {
   if (pk) {
     const es = ev.filter((e) => e.a <= pk && pk <= e.b).sort((p, q) => order[p.kind] - order[q.kind]);
     $('ec-day').innerHTML = `<b>${shortD(pk)}</b>` + (es.length ? `<ul>${es.map((e) => `<li class="k-${e.kind}"><em>${e.t}</em>${esc(e.nm)}${e.pick ? ' · 응시' : ''}<small>${e.a === e.b ? shortD(e.a) : `${shortD(e.a)} ~ ${shortD(e.b)}`}</small></li>`).join('')}</ul>` : '<p>이 날은 시험 일정이 없어요.</p>');
-  } else $('ec-day').innerHTML = '<p class="ec-hint">날짜를 누르면 그날 일정이 여기 보여요.</p>';
+  } else $('ec-day').innerHTML = '';
+  // 이 달의 일정 (다가오는 일정처럼 한 줄씩)
+  const mStart = dkey(y, m, 1), mEnd = dkey(y, m, days);
+  const inMonth = ev.filter((e) => e.a <= mEnd && e.b >= mStart).sort((p, q) => p.a.localeCompare(q.a) || order[p.kind] - order[q.kind]);
+  $('ec-list').innerHTML = inMonth.length ? `<h4>${m}월 일정</h4><ol class="agenda-list">${inMonth.map((e) => {
+    const n = dayDiff(today, e.a), dl = e.b < today ? '지남' : e.a <= today ? (e.kind === 'reg' ? '접수 중' : '진행 중') : `D-${n}`;
+    const rng = e.a === e.b ? shortD(e.a) : `${shortD(e.a)}~${e.b.slice(5, 7) === e.a.slice(5, 7) ? Number(e.b.slice(8)) : md(e.b)}`;
+    return `<li class="k-${e.kind}${e.b < today ? ' gone' : ''}"><button type="button" data-ex-go="${esc(e.x.id)}"><span class="ag-date">${rng}</span><b class="ag-d">${dl}</b><span class="ag-kind">${e.t}</span><span class="ag-name">${esc(e.nm)}${e.pick ? ' · 응시' : ''}</span></button></li>`;
+  }).join('')}</ol>` : `<p class="ec-hint">${m}월에는 시험 일정이 없어요.</p>`;
 }
 try { $('exam-cal').open = localStorage.getItem('myyear-exam-cal') === '1'; } catch {}
 $('exam-cal').addEventListener('toggle', () => { try { localStorage.setItem('myyear-exam-cal', $('exam-cal').open ? '1' : '0'); } catch {} renderExamCal(); });
 $('ec-prev').addEventListener('click', () => { ecMonth--; renderExamCal(); });
 $('ec-next').addEventListener('click', () => { ecMonth++; renderExamCal(); });
 $('ec-today').addEventListener('click', () => { ecMonth = NOW_MK; ecPick = todayKey(); renderExamCal(); });
+$('ec-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ex-go]'); if (!b) return; exOpen.add(b.dataset.exGo); renderExams(); document.querySelector(`[data-exam="${CSS.escape(b.dataset.exGo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 $('ec-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-ec]'); if (!c) return; ecPick = c.dataset.ec; renderExamCal(); });
 /* 시험 분류 탭: 파일 폴더처럼 모아 보기 */
 let exTab = ''; try { exTab = localStorage.getItem('myyear-exam-tab') || ''; } catch {}
@@ -1409,54 +1421,63 @@ function renderExamTabs() {
 }
 /* 연도별 시험 한눈에: 가로 1~12월 · 세로 연도, 시험 날짜를 막대로 */
 const EX_COLORS = ['#2340E8', '#E5487D', '#10A37F', '#F06A2C', '#7A4FE0', '#0EA5C6', '#C08A00', '#6B7280'];
+// 내가 직접 넣는 '언제 어떤 시험을 볼지' 계획 (달 단위)
 function examYearsShown() {
   const ys = new Set(data.examYears || []);
   ys.add(THIS_YEAR);
-  for (const x of examsInTab()) for (const v of x.sessions) if (v.date && sesEnd(v) >= todayKey()) ys.add(Number(v.date.slice(0, 4)));
+  for (const p of data.examPlan || []) for (let y = +p.from.slice(0, 4); y <= +p.to.slice(0, 4); y++) ys.add(y);
   return [...ys].sort((a, b) => a - b);
 }
+let xyPick = null;
 function renderExamYears() {
-  const exams = examsInTab(), today = todayKey();
-  const colorOf = (x) => EX_COLORS[(data.exams || []).indexOf(x) % EX_COLORS.length];
-  const ys = examYearsShown();
-  const pos = (k, end) => { const d = dparse(k); return d.getMonth() + (d.getDate() - (end ? 0 : 1)) / dim(d.getFullYear(), d.getMonth() + 1); };
+  if (!$('exam-years-box').open) return;
+  const plan = data.examPlan || [], ys = examYearsShown();
   let html = '<div class="xy-head" aria-hidden="true"><span></span><div class="xy-months">' + MONTHS.map((m) => `<span class="${m === THIS_MONTH ? 'now' : ''}">${m}<small>월</small></span>`).join('') + '</div></div>';
+  const tw = ($('exam-years').clientWidth || 1000) - 58, mw = Math.max(30, Math.max(680, tw) / 12);
   for (const y of ys) {
     const segs = [];
-    for (const x of exams) for (const v of x.sessions) {
-      if (!v.date) continue;
-      const a = v.date, b = sesEnd(v), ya = Number(a.slice(0, 4)), yb = Number(b.slice(0, 4));
-      if (y < ya || y > yb) continue;
-      const s0 = ya < y ? 0 : pos(a, false), e0 = yb > y ? 12 : pos(b, true);
-      const label = `${x.name} ${v.label || ''}`.trim();
-      segs.push({ x, v, s: s0, e: e0, label, past: b < today, done: x.done });
+    for (const p of plan) {
+      const ya = +p.from.slice(0, 4), yb = +p.to.slice(0, 4); if (y < ya || y > yb) continue;
+      const s0 = ya < y ? 0 : +p.from.slice(5) - 1, e0 = yb > y ? 12 : +p.to.slice(5);
+      segs.push({ p, s: s0, e: e0 });
     }
-    // 줄 나누기: 막대 + 오른쪽 이름까지 겹치지 않게
-    const tw = ($('exam-years').clientWidth || 1000) - 58, mw = Math.max(30, Math.max(680, tw) / 12);
-    for (const g of segs) {
-      const need = (textPx(g.label + (g.v.pick ? '★ ' : '')) * 1.08 + 16) / mw;   // 이름 칸 폭(달 단위)
-      if (g.e + need <= 12) { g.side = 'r'; g.vs = g.s; g.ve = g.e + need; }
-      else { g.side = 'l'; g.vs = Math.max(0, g.s - need); g.ve = g.e; }
-    }
+    for (const g of segs) { const need = (textPx(g.p.text) * 1.1 + 16) / mw; g.inside = need <= g.e - g.s; g.vs = g.s; g.ve = g.inside ? g.e : Math.min(12.5, g.e + need); }
     segs.sort((p, q) => p.vs - q.vs);
     const lanes = [];
     for (const g of segs) { let l = lanes.findIndex((end) => end <= g.vs + 0.02); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = g.ve; g.lane = l; }
-    const bars = segs.map((g) => `<button type="button" class="xy-bar side-${g.side}${g.v.pick ? ' pick' : ''}${g.past || g.done ? ' past' : ''}" data-ex-go="${esc(g.x.id)}" style="left:${(g.s / 12) * 100}%;--w:${Math.max(0.6, ((g.e - g.s) / 12) * 100)}%;top:${6 + g.lane * 26}px;--c:${colorOf(g.x)}" title="${esc(g.label)} · ${sesRange(g.v)}${g.v.pick ? ' · 응시' : ''}"><i></i><span>${g.v.pick ? '★ ' : ''}${esc(g.label)}</span></button>`).join('');
-    const isNow = y === THIS_YEAR, tpos = isNow ? (pos(today, false) / 12) * 100 : null;
+    const bars = segs.map((g) => `<button type="button" class="xp-bar${g.inside ? ' in' : ''}${xyPick === g.p.id ? ' on' : ''}" data-xp="${esc(g.p.id)}" style="left:${(g.s / 12) * 100}%;width:${((g.e - g.s) / 12) * 100}%;top:${6 + g.lane * 28}px;--c:${g.p.color}" title="${esc(g.p.text)} · ${mkLabel(strMk(g.p.from))}${g.p.to !== g.p.from ? '~' + mkLabel(strMk(g.p.to)) : ''}"><span>${esc(g.p.text)}</span></button>`).join('');
+    const isNow = y === THIS_YEAR;
     html += `<div class="xy-row${isNow ? ' now' : ''}"><div class="xy-year"><b>${y}</b>${!segs.length && (data.examYears || []).includes(y) ? `<button type="button" class="xy-del" data-xy-del="${y}" aria-label="${y}년 줄 빼기" title="줄 빼기">×</button>` : ''}</div>
-      <div class="xy-track" style="height:${Math.max(40, 12 + lanes.length * 26)}px">${MONTHS.map((m) => `<span class="xy-cell${isNow && m === THIS_MONTH ? ' now' : ''}" style="left:${((m - 1) / 12) * 100}%"></span>`).join('')}${tpos != null ? `<i class="xy-today" style="left:${tpos}%"></i>` : ''}${bars}${segs.length ? '' : '<span class="xy-empty">이 해에는 아직 시험 일정이 없어요</span>'}</div></div>`;
+      <div class="xy-track" style="height:${Math.max(40, 12 + lanes.length * 28)}px">${MONTHS.map((m) => `<span class="xy-cell${isNow && m === THIS_MONTH ? ' now' : ''}" style="left:${((m - 1) / 12) * 100}%"></span>`).join('')}${bars}${segs.length ? '' : '<span class="xy-empty">위에서 볼 시험을 넣어 보세요</span>'}</div></div>`;
   }
   $('exam-years').innerHTML = html;
+  const p = plan.find((v) => v.id === xyPick);
+  const ex = p && (data.exams || []).find((x) => x.name === p.text);
+  $('xp-sel').innerHTML = p ? `<i style="background:${p.color}"></i><b>${esc(p.text)}</b><span>${mkLabel(strMk(p.from))}${p.to !== p.from ? ' ~ ' + mkLabel(strMk(p.to)) : ''}</span>${ex ? `<button type="button" class="btn small" data-xp-card="${esc(ex.id)}">시험 카드 보기</button>` : ''}<button type="button" class="btn small danger ghost" data-xp-del="${esc(p.id)}">지우기</button>` : '';
+  $('xp-sel').hidden = !p;
+  $('xp-names').innerHTML = (data.exams || []).map((x) => `<option value="${esc(x.name)}"></option>`).join('');
 }
+$('exam-years-box').addEventListener('toggle', () => { try { localStorage.setItem('myyear-exam-years', $('exam-years-box').open ? '1' : '0'); } catch {} renderExamYears(); });
+try { const v = localStorage.getItem('myyear-exam-years'); if (v !== null) $('exam-years-box').open = v === '1'; } catch {}
 $('exam-years-box').addEventListener('click', (e) => {
-  const go = e.target.closest('[data-ex-go]');
-  if (go) { exOpen.add(go.dataset.exGo); renderExams(); document.querySelector(`[data-exam="${CSS.escape(go.dataset.exGo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  const del = e.target.closest('[data-xy-del]');
-  if (del) { data.examYears = (data.examYears || []).filter((y) => y !== Number(del.dataset.xyDel)); commit(); renderExams(); return; }
-  if (e.target.closest('#xy-add')) {
-    const ys = examYearsShown(); const ny = ys[ys.length - 1] + 1;
-    (data.examYears ||= []).push(ny); data.examYears.sort((a, b) => a - b); commit(); renderExams(); toast(`${ny}년 줄을 추가했어요`);
-  }
+  const bar = e.target.closest('[data-xp]'); if (bar) { xyPick = xyPick === bar.dataset.xp ? null : bar.dataset.xp; renderExamYears(); return; }
+  const card = e.target.closest('[data-xp-card]');
+  if (card) { exOpen.add(card.dataset.xpCard); renderExams(); document.querySelector(`[data-exam="${CSS.escape(card.dataset.xpCard)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const del = e.target.closest('[data-xp-del]');
+  if (del) { const i = data.examPlan.findIndex((v) => v.id === del.dataset.xpDel); if (i < 0) return; const gone = data.examPlan.splice(i, 1)[0]; xyPick = null; commit(); renderExams(); toast(`"${gone.text}"을(를) 지웠어요`, '되돌리기', () => { data.examPlan.splice(i, 0, gone); commit(); renderExams(); }); return; }
+  const yd = e.target.closest('[data-xy-del]');
+  if (yd) { data.examYears = (data.examYears || []).filter((y) => y !== Number(yd.dataset.xyDel)); commit(); renderExams(); return; }
+  if (e.target.closest('#xy-add')) { const ys = examYearsShown(); const ny = ys[ys.length - 1] + 1; (data.examYears ||= []).push(ny); data.examYears.sort((a, b) => a - b); commit(); renderExams(); toast(`${ny}년 줄을 추가했어요`); }
+});
+$('xp-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('xp-text').value.trim().slice(0, 60), from = $('xp-from').value, to = $('xp-to').value || from;
+  if (!text) { toast('시험 이름을 적어 주세요'); return $('xp-text').focus(); }
+  if (!/^\d{4}-\d{2}$/.test(from)) { toast('언제 볼지 2027.03처럼 적어 주세요'); return $('xp-from-t').focus(); }
+  if (to < from) { toast('끝이 시작보다 빨라요'); return $('xp-to-t').focus(); }
+  const used = (data.examPlan || []).map((p) => p.color), same = (data.examPlan || []).find((p) => p.text === text);
+  (data.examPlan ||= []).push({ id: uid(), text, from, to, color: same ? same.color : pickColor(EX_COLORS, used) });
+  commit(); $('xp-text').value = ''; renderExams(); $('xp-text').focus();
 });
 function renderExams() {
   renderExamTabs();
@@ -1660,6 +1681,10 @@ $('exam-tabs').addEventListener('drop', (e) => {
   if (!key) return renderExams();   // '전체'에 놓으면 그대로
   x.cat = cat; commit(); renderExams(); toast(`"${x.name}"을(를) ${cat || '미분류'}(으)로 옮겼어요`);
 });
+try { const v = localStorage.getItem('myyear-agenda-fold'); if (v !== null) $('agenda-fold').open = v === '1'; } catch {}
+$('agenda-fold').addEventListener('toggle', () => { try { localStorage.setItem('myyear-agenda-fold', $('agenda-fold').open ? '1' : '0'); } catch {} });
+$('ex-open-all').addEventListener('click', () => { for (const x of examsInTab()) exOpen.add(x.id); renderExams(); });
+$('ex-close-all').addEventListener('click', () => { exOpen.clear(); renderExams(); });
 function exToggle(id) { if (exOpen.has(id)) exOpen.delete(id); else exOpen.add(id); renderExams(); }
 // 시험 카드를 두 번 누르면 일정 펼치기/접기 (고치기는 버튼으로)
 $('exam-list').addEventListener('dblclick', (e) => {
