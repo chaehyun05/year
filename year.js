@@ -1663,6 +1663,8 @@ function moveSel(cell) {
 function endSel(force) {
   if (!sel) return;
   const s = sel; sel = null; $('sel-tip').hidden = true;
+  // 형광펜·기간 블록을 누르고 시작했는데 한 칸 안에서 끝났으면 → 아무것도 안 함 (블록 클릭이 그대로 동작)
+  if (s.fromBar && (!s.moved || selRange(s.a, s.b).length < 2)) { selected = []; paintSel(); return; }
   if (s.moved || force) { suppressClick = !force; setTimeout(() => { suppressClick = false; }, 400); openMulti(selRange(s.a, s.b)); }
   else { selected = []; paintSel(); }
 }
@@ -1672,13 +1674,16 @@ ov.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || e.button !== 0) return;
   if (!e.target.closest('.g-track')) return;
   const c = cellOf(e.clientX, e.clientY); if (!c) return;
-  e.preventDefault(); startSel(c);
+  const onBar = !!e.target.closest('.g-bar');
+  if (!onBar) e.preventDefault();
+  startSel(c); sel.fromBar = onBar;
 });
 document.addEventListener('pointermove', (e) => { if (sel && e.pointerType !== 'touch') moveSel(cellOf(e.clientX, e.clientY)); });
 document.addEventListener('pointerup', (e) => { if (sel && e.pointerType !== 'touch') endSel(false); });
 let press = null;
 ov.addEventListener('touchstart', (e) => {
   if (!e.target.closest('.g-track') || e.touches.length > 1) return;
+  if (e.target.closest('.g-bar')) return;   // 블록·형광펜은 길게 눌러도 그 블록이 열리게
   const t = e.touches[0];
   const c = cellOf(t.clientX, t.clientY); if (!c) return;
   press = { x: t.clientX, y: t.clientY, timer: setTimeout(() => { if (!press) return; press.active = true; startSel(c); navigator.vibrate?.(15); }, 350) };
