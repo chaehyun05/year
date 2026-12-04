@@ -725,3 +725,6 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .qa-cost-x:hover{background:#FDECEE;color:var(--danger)}
 .qa-cost[hidden],.qa-cost-btn[hidden]{display:none}
 @media(max-width:640px){.qa-cost-btn{flex:1}.qa-cost-in{width:100%}}
+.qa-cost-btn{align-self:flex-end}
+.qa-cost{flex:0 0 170px}.qa-cost input{width:100%}
+@media(max-width:640px){.qa-text{flex-basis:100%}.qa-cost-btn,.qa-cost{flex:1 1 100%}}

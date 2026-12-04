@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=24">
+  <link rel="stylesheet" href="year.css?v=25">
 </head>
 <body>
   <div class="container">
@@ -62,6 +62,8 @@
           <form id="qa-form" autocomplete="off">
             <div class="qa-row">
               <label class="qa-field qa-text"><span>계획</span><input type="text" id="qa-text" maxlength="200" placeholder="예: 토익 공부, 유럽 여행, 포트폴리오"></label>
+              <button type="button" class="btn qa-cost-btn" id="qa-cost-btn">＋ 금액 추가</button>
+              <label class="qa-field qa-cost" id="qa-cost-wrap" hidden><span>금액</span><span class="qa-cost-in"><input type="text" id="qa-cost" class="won-in" inputmode="numeric" placeholder="0" aria-label="금액(원)"><button type="button" class="qa-cost-x" id="qa-cost-x" aria-label="금액 빼기" title="금액 빼기">×</button></span></label>
               <div class="qa-field"><span>종류</span>
                 <div class="qa-mode" role="radiogroup" aria-label="종류">
                   <label><input type="radio" name="qa-mode" value="month" checked> 달마다 계획</label>
@@ -88,8 +90,6 @@
               <div class="qa-field"><span>색</span><div class="block-colors qa-colors" id="qa-colors" role="group" aria-label="색"></div></div>
             </div>
             <div class="qa-row qa-bottom">
-              <button type="button" class="btn qa-cost-btn" id="qa-cost-btn">＋ 금액 추가</button>
-              <label class="qa-field qa-cost" id="qa-cost-wrap" hidden><span>금액</span><span class="qa-cost-in"><input type="text" id="qa-cost" class="won-in" inputmode="numeric" placeholder="0" aria-label="금액(원)"><button type="button" class="qa-cost-x" id="qa-cost-x" aria-label="금액 빼기" title="금액 빼기">×</button></span></label>
               <p class="qa-preview" id="qa-preview" aria-live="polite"></p>
               <button type="submit" class="btn primary qa-submit">추가</button>
             </div>
