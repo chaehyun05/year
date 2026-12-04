@@ -12,12 +12,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=21">
+  <link rel="stylesheet" href="year.css?v=22">
 </head>
 <body>
   <div class="container">
     <header class="app-header">
       <h1>My Year <span class="title-meta"><span class="title-site">year</span><span class="title-room" id="title-room" hidden></span></span></h1>
+      <div class="undo-tools" id="undo-tools"><button type="button" class="btn icon" id="undo-btn" aria-label="되돌리기 (Ctrl+Z)" title="되돌리기 (Ctrl+Z)" disabled>↶</button><button type="button" class="btn icon" id="redo-btn" aria-label="다시 하기 (Ctrl+Shift+Z)" title="다시 하기 (Ctrl+Shift+Z / Ctrl+Y)" disabled>↷</button></div>
       <details class="more-tools" id="more-tools" hidden>
         <summary class="btn" aria-label="더보기"><span aria-hidden="true">⋯</span></summary>
         <div class="more-pop">
@@ -384,6 +385,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=del2"></script>
+  <script src="year.js?v=undo1"></script>
 </body>
 </html>

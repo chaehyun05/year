@@ -622,9 +622,56 @@ function goYear(y) { history.pushState(null, '', '#y' + y); show('year', y); win
 
 /* ---------------- 저장 (이 기기 + 클라우드) ---------------- */
 // 바꿀 때마다: 이 기기에 저장(오프라인 대비) → 잠시 뒤 클라우드 저장
+/* ---------------- 되돌리기 (Ctrl+Z) / 다시 하기 (Ctrl+Shift+Z, Ctrl+Y) ----------------
+   바뀔 때마다 바뀌기 전 상태를 쌓아 둠. 글자를 연달아 칠 때는 0.8초 안의 변경을 한 번으로 묶음 */
+const HIST_MAX = 100;
+let undoStack = [], redoStack = [], histLast = null, histAt = 0;
+function resetHistory() { undoStack = []; redoStack = []; histLast = JSON.stringify(data); histAt = 0; updateUndoBtns(); }
+function recordHistory(json) {
+  if (histLast === null) { histLast = json; return; }
+  if (json === histLast) return;
+  const now = Date.now();
+  if (now - histAt > 800 || !undoStack.length) { undoStack.push(histLast); if (undoStack.length > HIST_MAX) undoStack.shift(); }
+  histAt = now; histLast = json; redoStack = [];
+  updateUndoBtns();
+}
+function updateUndoBtns() {
+  const u = document.getElementById('undo-btn'), r = document.getElementById('redo-btn');
+  if (u) u.disabled = !undoStack.length; if (r) r.disabled = !redoStack.length;
+}
+function applyHistory(from, to, label) {
+  if (!from.length) { toast(label === '되돌렸어요' ? '더 되돌릴 게 없어요' : '다시 할 게 없어요'); return; }
+  to.push(JSON.stringify(data));
+  const d = validate(JSON.parse(from.pop())); if (!d) return;
+  data = d; histLast = JSON.stringify(data); histAt = 0;
+  saveData();
+  renderAll();
+  if (!$('cell-modal').hidden) renderCell();
+  updateUndoBtns();
+  toast(label);
+}
+const undo = () => applyHistory(undoStack, redoStack, '되돌렸어요');
+const redo = () => applyHistory(redoStack, undoStack, '다시 했어요');
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k !== 'z' && k !== 'y') return;
+  const t = e.target;
+  // 글자 칸 안에서는 브라우저의 글자 되돌리기를 그대로 씀
+  if (t.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable="true"]')) return;
+  if ($('app').hidden) return;
+  e.preventDefault();
+  if (k === 'y' || e.shiftKey) redo(); else undo();
+});
+function saveData() {
+  const json = JSON.stringify(data);
+  try { localStorage.setItem(DATA_KEY, json); const k = cloud.cacheKey(); if (k) localStorage.setItem(k, json); } catch {}
+  cloud.queue();
+}
 function commit() {
   tidy();
   const json = JSON.stringify(data);
+  recordHistory(json);
   try { localStorage.setItem(DATA_KEY, json); const k = cloud.cacheKey(); if (k) localStorage.setItem(k, json); } catch {}
   cloud.queue();
 }
@@ -712,6 +759,7 @@ const cloud = (() => {
       let local = null;
       try { local = validate(JSON.parse(localStorage.getItem('myyear-cache-' + key) || 'null')); } catch {}
       data = r.data || local || blank();
+      resetHistory();
       if (!r.data && local) dirty = true;
       localStorage.setItem(ROOM_KEY, name);
       $('title-room').textContent = name; $('title-room').title = '기록방: ' + name; $('title-room').hidden = false;
@@ -733,7 +781,7 @@ const cloud = (() => {
     try {
       const r = await read();
       if (force || r.revision > revision) {
-        revision = r.revision; data = r.data || blank(); blocked = false; dirty = false;
+        revision = r.revision; data = r.data || blank(); blocked = false; dirty = false; resetHistory();
         $('cloud-reload').hidden = true; try { localStorage.setItem(DATA_KEY, JSON.stringify(data)); } catch {}
         renderAll(); renderCell(); status(force ? '최신 기록을 불러왔어요' : '다른 기기의 변경을 반영했어요');
       }
@@ -1299,6 +1347,9 @@ $('room-ren-form').addEventListener('submit', async (e) => {
   } catch (x) { err('바꾸지 못했어요: ' + x.message); }
   finally { $('room-ren-submit').disabled = false; }
 });
+
+$('undo-btn').addEventListener('click', () => undo());
+$('redo-btn').addEventListener('click', () => redo());
 
 /* ---------------- 이벤트 ---------------- */
 $('room-form').addEventListener('submit', (e) => { e.preventDefault(); cloud.open($('room-name').value); });
