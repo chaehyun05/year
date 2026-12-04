@@ -1228,7 +1228,7 @@ function examCard(x) {
       ${study ? `<div><dt>공부 기간</dt><dd>${study}${studyPct != null ? `<i class="t-bar"><i style="width:${studyPct}%"></i></i>` : ''}</dd></div>` : ''}
       ${cost ? `<div><dt>드는 돈</dt><dd>${won(cost)}<small>${[x.fee ? `응시료 ${wonShort(x.fee)}` : '', x.academy ? `학원 ${wonShort(x.academy)}` : '', x.etcCost ? `기타 ${wonShort(x.etcCost)}` : ''].filter(Boolean).join(' · ')}</small></dd></div>` : ''}
     </dl>
-    ${ses.length ? sesTable(x, ses, nx) : ''}
+    ${ses.length ? sesTable(x, ses) : ''}
     ${x.extras.filter((e) => e.label || e.value).length ? `<ul class="ex-extra">${x.extras.filter((e) => e.label || e.value).map((e) => `<li><span>${esc(e.label)}</span>${esc(e.value)}</li>`).join('')}</ul>` : ''}
     <button type="button" class="btn small ex-edit" data-ex-open>자세히 · 고치기</button>
   </article>`;
@@ -1236,21 +1236,55 @@ function examCard(x) {
 /* 회차 일정 표: 회차 | 접수 | 시험 | 발표 — 지난 회차는 흐리게, 다음 회차는 강조 */
 const md = (k) => { const [, m, d] = k.split('-').map(Number); return `${m}.${d}`; };
 const mdRange = (a, b) => (!a ? '' : b && b !== a ? `${md(a)}~${md(b)}` : md(a));
-function sesTable(x, ses, nx) {
-  const today = todayKey();
+const mdShort = (a, b) => {   // 1.18~21 처럼 같은 달이면 뒤 달 생략
+  if (!a) return ''; if (!b || b === a) return md(a);
+  const [, m1] = a.split('-').map(Number), [, m2, d2] = b.split('-').map(Number);
+  return m1 === m2 ? `${md(a)}~${d2}` : `${md(a)}~${md(b)}`;
+};
+// 회차 묶기: "필기 1회"·"실기 1회" → 1회 한 줄 (필기 | 실기). 필기/실기가 없으면 회차 하나씩
+function examRounds(ses) {
+  const map = new Map();
+  for (const v of ses) {
+    const lab = v.label || '';
+    const kind = /필기/.test(lab) ? 'w' : /실기/.test(lab) ? 'p' : 'o';
+    const num = (lab.match(/(\d+)\s*회/) || [])[1];
+    const key = kind === 'o' ? 'o:' + v.id : 'n:' + (num || lab.replace(/필기|실기/g, '').trim());
+    if (!map.has(key)) map.set(key, { key, name: kind === 'o' ? lab || '회차' : (num ? `${num}회` : lab.replace(/필기|실기/g, '').trim() || '회차'), w: null, p: null, o: null });
+    map.get(key)[kind] = v;
+  }
+  const rounds = [...map.values()];
+  const first = (r) => [r.w, r.p, r.o].filter(Boolean).map((v) => v.regFrom || v.date || '9999').sort()[0];
+  const last = (r) => [r.w, r.p, r.o].filter(Boolean).map((v) => v.result || sesEnd(v) || v.date || '').sort().pop() || '';
+  rounds.sort((a, b) => first(a).localeCompare(first(b)));
+  for (const r of rounds) { r.first = first(r); r.last = last(r); r.pick = [r.w, r.p, r.o].some((v) => v?.pick); }
+  return rounds;
+}
+const exShowAll = new Set();
+function sesTable(x, ses) {
+  const today = todayKey(), rounds = examRounds(ses);
+  if (!rounds.length) return '';
+  const wp = rounds.some((r) => r.w || r.p);
+  // 가장 가까운(아직 안 끝난) 회차 하나만 기본으로 — 응시 고른 회차가 있으면 그것
+  const cur = (!x.done && (rounds.find((r) => r.pick && r.last >= today) || rounds.find((r) => r.last >= today))) || null;
+  const all = x.done || exShowAll.has(x.id) || !cur;
+  const list = all ? rounds : [cur];
+  const cell = (v, k) => {
+    if (!v) return '<td class="na">–</td>';
+    const val = k === 'reg' ? mdShort(v.regFrom, v.regTo) : k === 'date' ? mdShort(v.date, sesEnd(v)) : v.result ? md(v.result) : '';
+    const open = k === 'reg' && v.regFrom && v.regTo && v.regFrom <= today && today <= v.regTo;
+    const past = k === 'reg' ? v.regTo && v.regTo < today : k === 'date' ? v.date && sesEnd(v) < today : v.result && v.result < today;
+    return `<td class="${k === 'date' ? 'exam-day' : ''}${open ? ' open' : ''}${past ? ' gone' : ''}">${val || '<span class="na">–</span>'}${open ? '<em class="tag open">접수 중</em>' : ''}</td>`;
+  };
+  const rowHtml = (r) => `<tr class="${r.last && r.last < today ? 'past' : ''}${r === cur && !all ? '' : r === cur ? ' next' : ''}">
+      <th scope="row">${esc(r.name)}${r.pick ? '<em class="tag pick">응시</em>' : ''}</th>
+      ${wp ? cell(r.w, 'reg') + cell(r.w, 'date') + cell(r.w, 'res') + cell(r.p, 'reg') + cell(r.p, 'date') + cell(r.p, 'res') : cell(r.o, 'reg') + cell(r.o, 'date') + cell(r.o, 'res')}</tr>`;
+  const head = wp
+    ? `<tr class="grp"><th rowspan="2" scope="col">회차</th><th colspan="3" scope="colgroup" class="g-w">필기</th><th colspan="3" scope="colgroup" class="g-p">실기</th></tr><tr><th scope="col" class="g-w">접수</th><th scope="col">시험</th><th scope="col">발표</th><th scope="col" class="g-p">접수</th><th scope="col">시험</th><th scope="col">발표</th></tr>`
+    : `<tr><th scope="col">회차</th><th scope="col">접수</th><th scope="col">시험</th><th scope="col">발표</th></tr>`;
   const years = [...new Set(ses.filter((v) => v.date).map((v) => v.date.slice(0, 4)))];
-  const rows = ses.map((v) => {
-    const past = !!v.date && sesEnd(v) < today, isNext = !x.done && nx && v.id === nx.id;
-    const regOpen = v.regFrom && v.regTo && v.regFrom <= today && today <= v.regTo;
-    const yearTag = years.length > 1 && v.date ? `<small>${v.date.slice(2, 4)}년</small>` : '';
-    return `<tr class="${past ? 'past' : ''}${isNext ? ' next' : ''}">
-      <th scope="row">${esc(v.label || '회차')}${v.pick ? '<em class="tag pick">응시</em>' : ''}${isNext && !v.pick ? '<em class="tag">다음</em>' : ''}</th>
-      <td class="${regOpen ? 'open' : ''}">${mdRange(v.regFrom, v.regTo) || '<span class="na">–</span>'}${regOpen ? '<em class="tag open">접수 중</em>' : ''}</td>
-      <td class="exam-day">${yearTag}${v.date ? mdRange(v.date, sesEnd(v)) : '<span class="na">미정</span>'}</td>
-      <td>${v.result ? md(v.result) : '<span class="na">–</span>'}</td></tr>`;
-  }).join('');
-  return `<div class="ses-table-wrap"><table class="ses-table"><caption>${years.length === 1 ? years[0] + '년 ' : ''}시험 일정</caption>
-    <thead><tr><th scope="col">회차</th><th scope="col">접수</th><th scope="col">시험</th><th scope="col">발표</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="ses-table-wrap"><table class="ses-table${wp ? ' wp' : ''}"><caption>${years.length === 1 ? years[0] + '년 ' : ''}${all ? '전체 일정' : '이번 회차 일정'}</caption>
+    <thead>${head}</thead><tbody>${list.map(rowHtml).join('')}</tbody></table>
+    ${cur && !x.done && rounds.length > 1 ? `<button type="button" class="ses-more" data-ex-all="${esc(x.id)}">${all ? '이번 회차만 보기' : `전체 회차 보기 (${rounds.length})`}</button>` : ''}</div>`;
 }
 // 다가오는 일정: 모든 시험의 접수 시작·마감, 시험, 발표를 날짜순으로
 function examAgenda() {
@@ -1259,18 +1293,19 @@ function examAgenda() {
     if (x.done) continue;
     for (const v of x.sessions) {
       const nm = `${x.name} ${v.label || ''}`.trim();
-      if (v.regFrom) ev.push({ d: v.regFrom, t: '접수 시작', nm, kind: 'reg', e: x.id });
-      if (v.regTo) ev.push({ d: v.regTo, t: '접수 마감', nm, kind: 'regend', e: x.id });
+      if (v.regFrom || v.regTo) ev.push({ d: v.regFrom || v.regTo, d2: v.regTo && v.regTo !== v.regFrom ? v.regTo : '', t: '접수', nm, kind: 'reg', e: x.id });
       if (v.date) ev.push({ d: v.date, d2: sesEnd(v), t: '시험', nm, kind: 'exam', e: x.id, pick: v.pick });
       if (v.result) ev.push({ d: v.result, t: '발표', nm, kind: 'result', e: x.id });
     }
   }
-  const up = ev.filter((v) => (v.d2 || v.d) >= today).sort((a, b) => a.d.localeCompare(b.d) || a.nm.localeCompare(b.nm));
+  // 같은 시험은 가장 가까운 일정 하나만
+  const seen = new Set();
+  const up = ev.filter((v) => (v.d2 || v.d) >= today).sort((a, b) => a.d.localeCompare(b.d) || a.nm.localeCompare(b.nm)).filter((v) => !seen.has(v.e) && seen.add(v.e));
   if (!up.length) return '';
   const shown = up.slice(0, 8);
   return `<section class="agenda" aria-label="다가오는 시험 일정"><h3>다가오는 일정</h3><ol>${shown.map((v) => {
-    const n = dayDiff(today, v.d), dl = v.d <= today ? (v.d2 ? '진행 중' : '오늘') : `D-${n}`;
-    return `<li class="k-${v.kind}${n <= 7 ? ' soon' : ''}"><button type="button" data-ex-go="${esc(v.e)}"><span class="ag-date">${shortD(v.d)}${v.d2 && v.d2 !== v.d ? `~${md(v.d2)}` : ''}</span><b class="ag-d">${dl}</b><span class="ag-kind">${v.t}</span><span class="ag-name">${esc(v.nm)}${v.pick ? ' · 응시' : ''}</span></button></li>`;
+    const n = dayDiff(today, v.d), dl = v.d <= today ? (v.d2 ? (v.kind === 'reg' ? '접수 중' : '진행 중') : '오늘') : `D-${n}`;
+    return `<li class="k-${v.kind}${n <= 7 ? ' soon' : ''}"><button type="button" data-ex-go="${esc(v.e)}"><span class="ag-date">${shortD(v.d)}${v.d2 && v.d2 !== v.d ? `~${v.d2.slice(5, 7) === v.d.slice(5, 7) ? Number(v.d2.slice(8)) : md(v.d2)}` : ''}</span><b class="ag-d">${dl}</b><span class="ag-kind">${v.t}</span><span class="ag-name">${esc(v.nm)}${v.pick ? ' · 응시' : ''}</span></button></li>`;
   }).join('')}</ol>${up.length > shown.length ? `<p class="ag-more">그 뒤로 ${up.length - shown.length}개 더 있어요</p>` : ''}</section>`;
 }
 function renderExams() {
@@ -1411,6 +1446,8 @@ $('ex-delete').addEventListener('click', () => {
 });
 $('exam-agenda').addEventListener('click', (e) => { const b = e.target.closest('[data-ex-go]'); if (b) openExam(b.dataset.exGo); });
 $('exam-list').addEventListener('click', (e) => {
+  const more = e.target.closest('[data-ex-all]');
+  if (more) { const id = more.dataset.exAll; if (exShowAll.has(id)) exShowAll.delete(id); else exShowAll.add(id); renderExams(); return; }
   const card = e.target.closest('[data-exam]'); if (!card) return;
   if (e.target.closest('[data-ex-open]')) openExam(card.dataset.exam);
 });

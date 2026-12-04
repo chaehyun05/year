@@ -879,3 +879,19 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 }
 .mc-flag.plus{color:#2A5BD7}
 .m-chart-scroll{padding-top:20px}
+
+/* 시험: 카드 한 줄씩 넓게 + 필기·실기 한 줄 표 */
+.exam-list{grid-template-columns:1fr}
+.exam{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ses-table.wp th,.ses-table.wp td{padding:6px 6px}
+.ses-table tr.grp th{font-size:12px;color:var(--ink);text-align:center;border-bottom:0;padding-bottom:0}
+.ses-table th.g-w,.ses-table th.g-p{text-align:left}
+.ses-table tr.grp th.g-w{background:#EEF2FF;border-radius:6px 6px 0 0;color:var(--cobalt)}
+.ses-table tr.grp th.g-p{background:#FFF1E6;border-radius:6px 6px 0 0;color:#B45309}
+.ses-table.wp td:nth-child(5),.ses-table.wp thead tr:last-child th:nth-child(4){border-left:2px solid #F1E3D3}
+.ses-table td.gone{color:#B4B9C6;font-weight:500}
+.ses-table td.gone.exam-day{text-decoration:line-through}
+.ses-table-wrap{overflow-x:auto}
+.ses-more{margin-top:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:12.5px;font-weight:700;color:var(--cobalt);cursor:pointer}
+.ses-more:hover{text-decoration:underline}
+@media(max-width:640px){.ses-table.wp{font-size:12px}.ses-table.wp th,.ses-table.wp td{padding:5px 4px}}
