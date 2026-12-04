@@ -1067,11 +1067,14 @@ function renderMoney() {
   let hero;
   if (!todo.length) hero = `<div class="mh-main"><p class="mh-title">아직 돈이 드는 계획이 없어요</p><p class="mh-sub">계획·기간 블록·시험에 금액을 넣으면 여기서 언제 얼마가 필요한지, 모을 수 있는지 알려 줘요.</p></div>`;
   else {
-    const ok = low.cum >= 0, first = rows.find((r) => r.cum < 0);
+    // 모은 돈은 한꺼번에 쓸 수 있다고 보고, 가까운 계획부터 차례로 뺌
+    const ok = have >= need, short = need - have;
+    const firstShort = (() => { let left = have; for (const n of todo) { left -= n.cost; if (left < 0) return n; } return null; })();
+    const months = Math.max(1, lastK - NOW_MK + 1), perMonth = Math.ceil(short / months / 1000) * 1000;
     const pct = Math.min(100, Math.round((have / Math.max(1, need)) * 100));
     hero = `<div class="mh-main ${ok ? 'ok' : 'bad'}">
-      <p class="mh-title">${ok ? '✓ 지금 계획대로 모으면 충분해요' : `⚠ ${Math.floor(first.k / 12)}년 ${(first.k % 12) + 1}월에 ${W(-first.cum)}이 모자라요`}</p>
-      <p class="mh-sub">${ok ? `가장 빠듯한 ${mkLabel(low.k)}에도 ${W(low.cum)}이 남아요.` : `${have >= need ? '전체 금액은 충분하지만 그 달까지 모이는 돈이 모자라요. ' : ''}지금부터 <b>매달 ${W(extra)}씩 더</b> 모으면 끝까지 모자라지 않아요.${first.outs.length ? ` (${esc(first.outs.map((n) => n.text).join(', '))} 때문)` : ''}`}</p>
+      <p class="mh-title">${ok ? '✓ 모을 돈으로 다 낼 수 있어요' : `⚠ ${W(short)}이 모자라요`}</p>
+      <p class="mh-sub">${ok ? `가까운 계획부터 다 빼고도 <b>${W(have - need)}</b>이 남아요.` : `가까운 계획부터 빼면 <b>${esc(firstShort?.text || '')}</b>부터 모자라요. ${mkLabel(lastK)}까지 매달 <b>${W(perMonth)}</b>씩 더 모으면 돼요.`}</p>
     </div>
     <div class="mh-eq">
       <div><span>필요한 돈</span><b>${W(need)}</b><small>${todo.length}개 · ~${mkLabel(lastK)}</small></div>
@@ -1105,8 +1108,12 @@ function renderMoney() {
   showDetail(firstNeg >= 0 ? firstNeg : rows.findIndex((r) => r.out) >= 0 ? rows.findIndex((r) => r.out) : 0);
   // 필요한 돈 목록
   const tag = { todo: '', past: '<em class="n-tag">지난 계획</em>', done: '<em class="n-tag">완료</em>' };
-  $('need-list').innerHTML = ns.map((n) => `<li class="need ${n.state}"><button type="button" class="need-btn" ${n.exam ? `data-need-exam="${esc(n.exam)}"` : n.block ? `data-need-bid="${esc(n.bid)}"` : `data-need-y="${n.y}" data-need-m="${n.m}"`}>
-      <span class="n-when">${n.y}.${n.m}</span><span class="n-name">${n.exam ? '<em class="n-tag exam">시험</em>' : ''}${n.block ? '<i class="n-blk" aria-hidden="true"></i>' : ''}${esc(n.text)}${tag[n.state]}</span><b class="n-cost">${won(n.cost)}</b></button></li>`).join('');
+  // 모을 수 있는 돈에서 가까운 계획부터 차례로 빼기
+  let pool = have;
+  for (const n of ns) if (n.state === 'todo') { pool -= n.cost; n.after = pool; }
+  const ordered = [...ns.filter((n) => n.state === 'todo'), ...ns.filter((n) => n.state !== 'todo')];
+  $('need-list').innerHTML = (todo.length ? `<li class="need pool"><div class="pool-row"><span class="n-when"></span><span class="n-name">모을 수 있는 돈 <small>지금 ${W(effStart())} + 앞으로 ${W(gather)}</small></span><b class="n-cost plus">${won(have)}</b></div></li>` : '') + ordered.map((n) => `<li class="need ${n.state}${n.state === 'todo' && n.after < 0 ? ' short' : ''}"><button type="button" class="need-btn" ${n.exam ? `data-need-exam="${esc(n.exam)}"` : n.block ? `data-need-bid="${esc(n.bid)}"` : `data-need-y="${n.y}" data-need-m="${n.m}"`}>
+      <span class="n-when">${n.y}.${n.m}</span><span class="n-name">${n.exam ? '<em class="n-tag exam">시험</em>' : ''}${n.block ? '<i class="n-blk" aria-hidden="true"></i>' : ''}${esc(n.text)}${tag[n.state]}</span><span class="n-amts"><b class="n-cost">${n.state === 'todo' ? '−' : ''}${won(n.cost)}</b>${n.state === 'todo' ? `<small class="n-left${n.after < 0 ? ' neg' : ''}">${n.after < 0 ? `${won(-n.after)} 모자람` : `남은 돈 ${won(n.after)}`}</small>` : ''}</span></button></li>`).join('');
   $('need-empty').hidden = ns.length > 0;
   // 모으는 방법
   const srcs = data.money.sources;

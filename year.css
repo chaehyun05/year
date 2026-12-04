@@ -895,3 +895,15 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .ses-more{margin-top:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:12.5px;font-weight:700;color:var(--cobalt);cursor:pointer}
 .ses-more:hover{text-decoration:underline}
 @media(max-width:640px){.ses-table.wp{font-size:12px}.ses-table.wp th,.ses-table.wp td{padding:5px 4px}}
+
+/* 필요한 돈: 모은 돈에서 차례로 빼기 */
+.need.pool .pool-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 6px;border-bottom:2px solid var(--ink)}
+.need.pool .n-name{font-weight:800}
+.need.pool .n-name small{display:block;width:100%;font-size:11.5px;font-weight:500;color:var(--faint)}
+.n-cost.plus{color:var(--done)}
+.n-amts{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.need.todo .n-cost{color:var(--ink)}
+.n-left{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+.n-left.neg{color:var(--danger)}
+.need.short{background:#FFF7F7}
+.need.short .n-cost{color:var(--danger)}
