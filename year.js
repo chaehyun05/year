@@ -49,7 +49,10 @@ function validate(raw) {
   }
   if (!years.length) return null;
   const todos = (Array.isArray(raw.todos) ? raw.todos : []).filter((t) => t && typeof t.text === 'string' && t.text.trim()).slice(0, 500)
-    .map((t) => ({ id: typeof t.id === 'string' ? t.id : uid(), text: t.text.slice(0, 300), done: !!t.done }));
+    .map((t) => {
+      const D = /^\d{4}-\d{2}-\d{2}$/, f = D.test(t.from) ? t.from : '', e = D.test(t.to) ? t.to : '';
+      return { id: typeof t.id === 'string' ? t.id : uid(), text: t.text.slice(0, 300), done: !!t.done, ...(f ? { from: f } : {}), ...(e ? { to: f && e < f ? f : e } : {}) };
+    });
   const mandals = (Array.isArray(raw.mandals) ? raw.mandals : []).slice(0, 20).map((md) => ({
     id: typeof md?.id === 'string' ? md.id : uid(),
     cells: Array.from({ length: 9 }, (_, b) => Array.from({ length: 9 }, (_, c) => { const v = md?.cells?.[b]?.[c]; return typeof v === 'string' ? v.slice(0, 100) : ''; })),
@@ -1332,15 +1335,45 @@ function toast(t, actionLabel, action) {
 
 /* ---------------- 할 일 ---------------- */
 let todoFilter = 'all', lastTodos = null;
+/* 할 일 기간: 언제부터 언제까지 */
+const todayKey = () => { const d = new Date(); return dkey(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+const dayDiff = (a, b) => Math.round((dparse(b) - dparse(a)) / 86400000);
+const shortD = (k) => { const [y, m, d] = k.split('-').map(Number); return `${y !== new Date().getFullYear() ? y + '.' : ''}${m}.${d}`; };
+function todoWhen(t) {
+  if (!t.from && !t.to) return { label: '', cls: '' };
+  const range = t.from && t.to ? (t.from === t.to ? shortD(t.to) : `${shortD(t.from)} ~ ${shortD(t.to)}`) : t.to ? `~ ${shortD(t.to)}` : `${shortD(t.from)} ~`;
+  if (t.done) return { label: range, cls: 'done' };
+  const today = todayKey();
+  if (t.to && t.to < today) return { label: range, badge: `${dayDiff(t.to, today)}일 지남`, cls: 'over' };
+  if (t.to === today) return { label: range, badge: '오늘까지', cls: 'today' };
+  if (t.from && t.from > today) { const n = dayDiff(today, t.from); return { label: range, badge: n === 1 ? '내일 시작' : `${n}일 뒤 시작`, cls: 'later' }; }
+  if (t.to) {
+    const n = dayDiff(today, t.to);
+    let pct = null;
+    if (t.from) { const all = dayDiff(t.from, t.to) + 1; pct = Math.min(100, Math.max(0, Math.round(((dayDiff(t.from, today) + 1) / all) * 100))); }
+    return { label: range, badge: `D-${n}`, cls: n <= 3 ? 'soon' : 'on', pct };
+  }
+  return { label: range, badge: '진행 중', cls: 'on' };
+}
+let todoEdit = null;
 function renderTodos() {
   const list = data.todos || (data.todos = []);
-  const shown = doneLast(list.filter((t) => todoFilter === 'all' || (todoFilter === 'done' ? t.done : !t.done)));
+  const filtered = list.filter((t) => todoFilter === 'all' || (todoFilter === 'done' ? t.done : !t.done));
+  // 끝내는 날이 빠른 순 (날짜 없는 건 뒤, 완료는 맨 아래)
+  const order = new Map(list.map((t, i) => [t.id, i]));
+  const shown = doneLast(filtered.slice().sort((a, b) => (a.to || '9999') .localeCompare(b.to || '9999') || (a.from || '9999').localeCompare(b.from || '9999') || order.get(a.id) - order.get(b.id)));
   const done = list.filter((t) => t.done).length;
   $('todo-count').textContent = list.length ? `완료 ${done} / ${list.length}` : '';
-  $('todo-items').innerHTML = shown.map((t) => `<li class="item${t.done ? ' done' : ''}" data-tid="${esc(t.id)}">
+  $('todo-items').innerHTML = shown.map((t) => {
+    const w = todoWhen(t), editing = todoEdit === t.id;
+    const meta = editing
+      ? `<div class="t-edit"><label><span>시작</span><input type="date" class="t-from" value="${t.from || ''}" aria-label="${esc(t.text)} 시작하는 날"></label><span class="t-dash">~</span><label><span>끝</span><input type="date" class="t-to" value="${t.to || ''}" aria-label="${esc(t.text)} 끝내는 날"></label><button type="button" class="btn small" data-t-ok>확인</button>${t.from || t.to ? '<button type="button" class="btn small ghost" data-t-clear>기간 지우기</button>' : ''}</div>`
+      : `<button type="button" class="t-when ${w.cls}${w.label ? '' : ' empty'}" data-t-edit aria-label="${esc(t.text)} 기간 ${w.label ? '고치기: ' + w.label : '정하기'}">${w.label ? `<span class="t-range">📅 ${w.label}</span>${w.badge ? `<b class="t-badge">${w.badge}</b>` : ''}${w.pct != null ? `<i class="t-bar"><i style="width:${w.pct}%"></i></i>` : ''}` : '＋ 기간'}</button>`;
+    return `<li class="item todo${t.done ? ' done' : ''} ${w.cls}" data-tid="${esc(t.id)}">
     <input type="checkbox" ${t.done ? 'checked' : ''} aria-label="${esc(t.text)} 완료">
-    <input type="text" class="txt" value="${esc(t.text)}" maxlength="300" aria-label="할 일 내용">
-    <button type="button" class="del" aria-label="${esc(t.text)} 삭제">×</button></li>`).join('');
+    <div class="t-main"><input type="text" class="txt" value="${esc(t.text)}" maxlength="300" aria-label="할 일 내용">${meta}</div>
+    <button type="button" class="del" aria-label="${esc(t.text)} 삭제">×</button></li>`;
+  }).join('');
   $('todo-items').dataset.empty = !list.length ? '아직 할 일이 없어요' : (shown.length ? '' : '해당하는 할 일이 없어요');
   $('todo-clear-done').disabled = !done; $('todo-clear-all').disabled = !list.length;
   document.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === todoFilter)));
@@ -1355,19 +1388,45 @@ function removeTodos(pred, label) {
 }
 $('todo-add').addEventListener('submit', (e) => {
   e.preventDefault(); const v = $('todo-input').value.trim(); if (!v) return;
-  data.todos.push({ id: uid(), text: v.slice(0, 300), done: false }); $('todo-input').value = '';
+  let f = $('todo-from').value, t = $('todo-to').value;
+  if (f && t && t < f) { toast('끝내는 날이 시작보다 빨라요'); $('todo-to').focus(); return; }
+  data.todos.push({ id: uid(), text: v.slice(0, 300), done: false, ...(f ? { from: f } : {}), ...(t ? { to: t } : {}) }); $('todo-input').value = '';
   if (todoFilter === 'done') todoFilter = 'all';
   commit(); renderTodos(); $('todo-input').focus();
 });
 $('todo-items').addEventListener('change', (e) => {
   const t = todoOf(e.target); if (!t) return;
+  if (e.target.classList.contains('t-from') || e.target.classList.contains('t-to')) {
+    const row = e.target.closest('.t-edit'), f = row.querySelector('.t-from').value, to = row.querySelector('.t-to').value;
+    if (f) t.from = f; else delete t.from;
+    if (to) t.to = f && to < f ? f : to; else delete t.to;
+    if (f && to && to < f) row.querySelector('.t-to').value = f;
+    commit(); return;
+  }
   if (e.target.type === 'checkbox') { t.done = e.target.checked; commit(); renderTodos(); }
   else if (e.target.classList.contains('txt')) { const v = e.target.value.trim(); if (!v) removeTodos((x) => x === t, `"${t.text}" 삭제됨`); else { t.text = v; commit(); } }
 });
 $('todo-items').addEventListener('input', (e) => { const t = todoOf(e.target); if (t && e.target.classList.contains('txt') && e.target.value.trim()) { t.text = e.target.value.trim(); commit(); } });
 $('todo-items').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('txt')) { e.preventDefault(); e.target.blur(); } });
+$('todo-items').addEventListener('click', (e) => {
+  const t = todoOf(e.target); if (!t) return;
+  if (e.target.closest('[data-t-edit]')) { todoEdit = t.id; renderTodos(); document.querySelector(`[data-tid="${CSS.escape(t.id)}"] .${t.from ? 't-to' : 't-from'}`)?.focus(); return; }
+  if (e.target.closest('[data-t-ok]')) { todoEdit = null; renderTodos(); return; }
+  if (e.target.closest('[data-t-clear]')) { delete t.from; delete t.to; todoEdit = null; commit(); renderTodos(); return; }
+});
 $('todo-items').addEventListener('click', (e) => { const d = e.target.closest('.del'); if (!d) return; const t = todoOf(d); if (t) removeTodos((x) => x === t, `"${t.text}" 삭제됨`); });
 document.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { todoFilter = b.dataset.filter; renderTodos(); }));
+// 빠른 기간: 오늘 / 이번 주(일요일까지) / 이번 달 / 올해
+document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, today = todayKey();
+  let to = today;
+  if (b.dataset.quick === 'week') { const e = new Date(d); e.setDate(d.getDate() + ((7 - d.getDay()) % 7)); to = dkey(e.getFullYear(), e.getMonth() + 1, e.getDate()); }
+  if (b.dataset.quick === 'month') to = dkey(y, m, dim(y, m));
+  if (b.dataset.quick === 'year') to = dkey(y, 12, 31);
+  if (b.dataset.quick === 'none') { $('todo-from').value = ''; $('todo-to').value = ''; }
+  else { $('todo-from').value = today; $('todo-to').value = to; }
+  $('todo-input').focus();
+}));
 $('todo-clear-done').addEventListener('click', () => { const n = data.todos.filter((t) => t.done).length; if (n) removeTodos((t) => t.done, `완료한 일 ${n}개 삭제됨`); });
 $('todo-clear-all').addEventListener('click', () => { const n = data.todos.length; if (n && confirm(`할 일 ${n}개를 모두 지울까요?`)) removeTodos(() => true, `할 일 ${n}개 삭제됨`); });
 
