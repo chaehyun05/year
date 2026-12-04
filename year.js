@@ -1084,22 +1084,24 @@ function renderMoney() {
   $('money-hero').className = 'money-hero' + (todo.length ? '' : ' empty');
   // 달마다 모인 돈 막대
   $('money-chart-box').hidden = !todo.length && !data.money.sources.length;
-  const hi = Math.max(0, ...rows.map((r) => r.cum)), lo = Math.min(0, ...rows.map((r) => r.cum)), span = Math.max(1, hi - lo);
+  // 그 달에 들어오고 나간 돈만 (다음 달로 이어지지 않음)
+  for (const r of rows) r.net = r.inc - r.out;
+  const hi = Math.max(0, ...rows.map((r) => r.net)), lo = Math.min(0, ...rows.map((r) => r.net)), span = Math.max(1, hi - lo);
   const z = (-lo / span) * 100;
   $('money-chart').style.setProperty('--z', z + '%');
   $('money-chart').innerHTML = rows.map((r, i) => {
-    const h = (Math.abs(r.cum) / span) * 100, m = (r.k % 12) + 1, y = Math.floor(r.k / 12);
+    const h = (Math.abs(r.net) / span) * 100, m = (r.k % 12) + 1, y = Math.floor(r.k / 12);
     const showY = i === 0 || m === 1;
-    return `<button type="button" class="mc-col${r.cum < 0 ? ' neg' : ''}${r.out ? ' out' : ''}" data-i="${i}" title="${mkLabel(r.k)} · 모인 돈 ${won(r.cum)}${r.out ? ` · 나감 ${won(r.out)} (${esc(r.outs.map((n) => n.text).join(', '))})` : ''}" aria-label="${y}년 ${m}월 모인 돈 ${won(r.cum)}${r.out ? `, ${won(r.out)} 나감` : ''}">
-      <span class="mc-area"><i style="${r.cum >= 0 ? `bottom:${z}%` : `bottom:${z - h}%`};height:${Math.max(h, r.cum ? 1.5 : 0)}%"></i>${r.out ? `<em class="mc-flag" style="bottom:calc(${r.cum >= 0 ? z + h : z}% + 4px)">−${wonShort(r.out)}</em>` : ''}</span>
+    return `<button type="button" class="mc-col${r.net < 0 ? ' neg' : ''}${r.out ? ' out' : ''}" data-i="${i}" title="${mkLabel(r.k)}${r.inc ? ` · 들어옴 ${won(r.inc)}` : ''}${r.out ? ` · 나감 ${won(r.out)} (${esc(r.outs.map((n) => n.text).join(', '))})` : ''}" aria-label="${y}년 ${m}월${r.inc ? ` 들어옴 ${won(r.inc)}` : ''}${r.out ? `, 나감 ${won(r.out)}` : ''}">
+      <span class="mc-area"><i style="${r.net >= 0 ? `bottom:${z}%` : `bottom:${z - h}%`};height:${Math.max(h, r.net ? 1.5 : 0)}%"></i>${r.net ? `<em class="mc-flag${r.net > 0 ? ' plus' : ''}" style="bottom:calc(${r.net >= 0 ? z + h : z}% + 4px)">${r.net > 0 ? '+' : '−'}${wonShort(Math.abs(r.net))}</em>` : ''}</span>
       <span class="mc-m">${m}월${showY ? `<small>${y}</small>` : ''}</span></button>`;
   }).join('');
   const showDetail = (i) => {
     const r = rows[i]; if (!r) return;
-    $('money-chart-detail').innerHTML = `<b>${Math.floor(r.k / 12)}년 ${(r.k % 12) + 1}월</b> · 들어옴 <span class="in">+${won(r.inc)}</span>${r.out ? ` · 나감 <span class="out">−${won(r.out)}</span> (${esc(r.outs.map((n) => n.text).join(', '))})` : ''} · 모인 돈 <b class="${r.cum < 0 ? 'out' : ''}">${won(r.cum)}</b>`;
+    $('money-chart-detail').innerHTML = `<b>${Math.floor(r.k / 12)}년 ${(r.k % 12) + 1}월</b> · 들어옴 <span class="in">+${won(r.inc)}</span> · 나감 <span class="out">−${won(r.out)}</span>${r.outs.length ? ` (${esc(r.outs.map((n) => n.text).join(', '))})` : ''} · 이 달 합계 <b class="${r.net < 0 ? 'out' : ''}">${r.net > 0 ? '+' : ''}${won(r.net)}</b>`;
   };
   $('money-chart').onclick = (e) => { const c = e.target.closest('.mc-col'); if (c) { $('money-chart').querySelectorAll('.mc-col.on').forEach((x) => x.classList.remove('on')); c.classList.add('on'); showDetail(Number(c.dataset.i)); } };
-  const firstNeg = rows.findIndex((r) => r.cum < 0);
+  const firstNeg = rows.findIndex((r) => r.net < 0);
   showDetail(firstNeg >= 0 ? firstNeg : rows.findIndex((r) => r.out) >= 0 ? rows.findIndex((r) => r.out) : 0);
   // 필요한 돈 목록
   const tag = { todo: '', past: '<em class="n-tag">지난 계획</em>', done: '<em class="n-tag">완료</em>' };
@@ -1111,10 +1113,10 @@ function renderMoney() {
   $('src-list').innerHTML = srcs.map((x) => `<li class="src"><div><b>${esc(x.name)}</b><small>${x.kind === 'once' ? `${mkLabel(strMk(x.from))} 한 번` : `매달 · ${mkLabel(strMk(x.from))} ~ ${x.to ? mkLabel(strMk(x.to)) : '계속'}`}</small></div><span class="src-amt">${x.kind === 'once' ? '' : '월 '}${won(x.amount)}</span><button type="button" class="del" data-src-del="${esc(x.id)}" aria-label="${esc(x.name)} 지우기">×</button></li>`).join('');
   $('src-empty').hidden = srcs.length > 0;
   // 달별 흐름
-  const max = Math.max(1, ...rows.map((r) => Math.abs(r.cum)));
-  $('money-flow').innerHTML = `<div class="flow-row flow-head"><span>달</span><span>들어옴</span><span>나감</span><span>모인 돈</span></div>` + rows.map((r) => `<div class="flow-row${r.cum < 0 ? ' neg' : ''}${r.out ? ' has-out' : ''}">
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.inc - r.out)));
+  $('money-flow').innerHTML = `<div class="flow-row flow-head"><span>달</span><span>들어옴</span><span>나감</span><span>이 달 합계</span></div>` + rows.map((r) => `<div class="flow-row${r.inc - r.out < 0 ? ' neg' : ''}${r.out ? ' has-out' : ''}">
       <span class="f-when">${mkLabel(r.k)}</span><span class="f-in">${r.inc ? '+' + wonShort(r.inc) : ''}</span><span class="f-out">${r.out ? '−' + wonShort(r.out) : ''}${r.outs.length ? `<small>${esc(r.outs.map((n) => n.text).join(', '))}</small>` : ''}</span>
-      <span class="f-cum"><i style="width:${Math.min(100, (Math.abs(r.cum) / max) * 100)}%"></i><b>${wonShort(r.cum)}</b></span></div>`).join('');
+      <span class="f-cum"><i style="width:${Math.min(100, (Math.abs(r.inc - r.out) / max) * 100)}%"></i><b>${r.inc - r.out > 0 ? '+' : ''}${wonShort(r.inc - r.out)}</b></span></div>`).join('');
   if (!$('src-from').value) $('src-from').value = mkStr(NOW_MK);
 }
 $('ledger-link').addEventListener('click', (e) => {

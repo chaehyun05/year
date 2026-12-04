@@ -877,3 +877,5 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
   .m-chart{height:170px}
   .mc-col{flex:0 0 38px}
 }
+.mc-flag.plus{color:#2A5BD7}
+.m-chart-scroll{padding-top:20px}
