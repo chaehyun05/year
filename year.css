@@ -771,3 +771,11 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .year-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
 .qa-text input::placeholder{color:#A9B0C4;font-weight:500}
 @media(max-width:640px){.year-actions .btn{flex:1 1 0;min-height:42px;padding:0 6px;font-size:13px}}
+.qa-typed-wrap{position:relative;display:flex}
+.qa-typed-wrap .qa-typed{padding-right:40px!important}
+.qa-typed{width:150px}
+#qa-block-row .qa-typed{width:172px}
+.qa-cal{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.qa-cal:hover{background:var(--cobalt-soft);color:var(--cobalt)}
+.qa-native{position:absolute;right:0;bottom:0;width:100%;height:100%;opacity:0;pointer-events:none;border:0;padding:0}
+@media(max-width:640px){.qa-typed-wrap{width:100%}}

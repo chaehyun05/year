@@ -1508,6 +1508,30 @@ document.querySelectorAll('.qa-typed').forEach((el) => {
     if (!hid.value && kind === 'd' && d.length === 7) hid.value = typedParse(`${d.slice(0, 4)}.${d.slice(4, 6)}.${d[6]}`, 'd');
     if (hid.value) el.value = typedShow(hid.value, kind); el.classList.toggle('bad', !!el.value && !hid.value); qaPreview(); });
 });
+// 📅 달력으로 고르기: 숨은 브라우저 달력 칸을 열어서 고른 값을 넣음
+document.querySelectorAll('.qa-typed').forEach((el) => {
+  const kind = el.dataset.kind, hid = $(el.dataset.for);
+  const wrap = document.createElement('span'); wrap.className = 'qa-typed-wrap';
+  el.before(wrap); wrap.appendChild(el);
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'qa-cal';
+  btn.setAttribute('aria-label', (el.getAttribute('aria-label') || '') + ' 달력에서 고르기'); btn.title = '달력에서 고르기';
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+  const nat = document.createElement('input'); nat.type = kind === 'm' ? 'month' : 'date'; nat.className = 'qa-native'; nat.tabIndex = -1; nat.setAttribute('aria-hidden', 'true');
+  if (kind === 'm') { nat.min = '2000-01'; nat.max = '2099-12'; } else { nat.min = '2000-01-01'; nat.max = '2099-12-31'; }
+  wrap.append(btn, nat);
+  btn.addEventListener('click', () => {
+    nat.value = hid.value || (kind === 'm' ? ($('qa-mfrom').value || mkStr(NOW_MK)) : ($('qa-dfrom').value || todayKey()));
+    try { nat.showPicker(); } catch { nat.style.pointerEvents = 'auto'; nat.focus(); nat.click(); setTimeout(() => { nat.style.pointerEvents = ''; }, 500); }
+  });
+  const pick = () => {
+    if (!nat.value) return;
+    hid.value = nat.value; el.value = typedShow(nat.value, kind); el.classList.remove('bad');
+    if (el.dataset.for === 'qa-mfrom' && $('qa-mto').value && $('qa-mto').value < hid.value) $('qa-mto').value = hid.value;
+    if (el.dataset.for === 'qa-dfrom' && $('qa-dto').value && $('qa-dto').value < hid.value) $('qa-dto').value = hid.value;
+    qaPreview();
+  };
+  nat.addEventListener('change', pick); nat.addEventListener('input', pick);
+});
 // 칩·초기화처럼 코드로 값을 바꿨을 때 보이는 칸도 맞춤 (치고 있는 칸은 건드리지 않음)
 function qaSyncSel() {
   document.querySelectorAll('.qa-typed').forEach((el) => {
