@@ -1104,3 +1104,17 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
   .exam.mini .mini-tag:not(.warn){grid-column:2}
   .exam.mini .mini-tag.warn{grid-column:2;margin-left:72px}
 }
+
+/* 전체 탭: 분류별 묶음 */
+.ex-group{display:flex;flex-direction:column;gap:8px;padding:4px 0 10px;border-radius:14px}
+.ex-group + .ex-group{margin-top:6px}
+.ex-group.drop{outline:2px dashed var(--accent,#3B5BDB);outline-offset:4px;background:#F5F7FF}
+.ex-gh{display:flex;align-items:center;gap:6px;padding:2px 2px}
+.ex-gfold{border:0;background:none;cursor:pointer;font-size:14px;color:var(--muted);width:24px;height:24px;border-radius:6px}
+.ex-gfold:hover{background:#F3F4F8}
+.ex-gname{border:0;background:none;cursor:pointer;font:inherit;font-size:15px;font-weight:900;color:var(--ink,#1B1F2A);padding:2px 4px;border-radius:6px}
+.ex-gname:hover{background:#F3F4F8}
+.ex-gh small{color:var(--muted);font-size:12.5px}
+.ex-gbody{display:flex;flex-direction:column;gap:8px;padding-left:10px;border-left:3px solid #E6E8EF;margin-left:11px}
+@media(max-width:640px){.ex-gbody{padding-left:8px;margin-left:8px}}
+.ex-group .ex-cat{display:none}

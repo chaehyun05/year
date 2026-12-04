@@ -1410,6 +1410,7 @@ $('ec-today').addEventListener('click', () => { ecMonth = NOW_MK; ecPick = today
 $('ec-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ex-go]'); if (!b) return; exOpen.add(b.dataset.exGo); renderExams(); document.querySelector(`[data-exam="${CSS.escape(b.dataset.exGo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 $('ec-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-ec]'); if (!c) return; ecPick = c.dataset.ec; renderExamCal(); });
 /* 시험 분류 탭: 파일 폴더처럼 모아 보기 */
+let exGFold = new Set(); try { exGFold = new Set(JSON.parse(localStorage.getItem('myyear-exam-gfold') || '[]')); } catch {}
 let exTab = ''; try { exTab = localStorage.getItem('myyear-exam-tab') || ''; } catch {}
 const UNCAT = '\u0000미분류';
 function examCats() {
@@ -1499,7 +1500,20 @@ function renderExams() {
   const list = examsInTab(); data.exams ||= [];
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';
   const sorted = [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
-  $('exam-list').innerHTML = sorted.map(examCard).join('');
+  const cats = examCats();
+  if (!exTab && cats.length) {
+    // 전체 탭: 분류별로 나눠서 보기
+    const groups = [...cats.map((c) => [c, sorted.filter((x) => x.cat === c)]), [UNCAT, sorted.filter((x) => !x.cat)]].filter(([, g]) => g.length);
+    $('exam-list').innerHTML = groups.map(([c, g]) => {
+      const folded = exGFold.has(c), label = c === UNCAT ? '미분류' : c, left = g.filter((x) => !x.done).length;
+      return `<section class="ex-group${folded ? ' folded' : ''}" data-xg="${esc(c)}">
+        <div class="ex-gh"><button type="button" class="ex-gfold" data-xg-fold aria-expanded="${!folded}" aria-label="${esc(label)} ${folded ? '펼치기' : '접기'}">${folded ? '▸' : '▾'}</button>
+        <button type="button" class="ex-gname" data-xg-go title="이 분류 탭으로 가기">${c === UNCAT ? '' : '📁 '}${esc(label)}</button>
+        <small>${g.length}개${left < g.length ? ` · 친 시험 ${g.length - left}` : ''}</small></div>
+        ${folded ? '' : `<div class="ex-gbody">${g.map(examCard).join('')}</div>`}
+      </section>`;
+    }).join('');
+  } else $('exam-list').innerHTML = sorted.map(examCard).join('');
   $('exam-agenda').innerHTML = examAgenda();
   $('exam-empty').hidden = list.length > 0;
   $('exam-empty').textContent = (data.exams || []).length ? '이 분류에는 아직 시험이 없어요. [＋ 시험 추가]로 넣거나, 시험 카드를 이 탭으로 끌어다 놓으세요.' : '치고 싶은 시험을 추가해 보세요. 회차별 시험일·접수 기간, 공부 기간, 응시료·학원비, 그 밖에 필요한 내용을 적어 둘 수 있어요.';
@@ -1683,6 +1697,22 @@ function xtEdit(old) {
   inp.addEventListener('blur', () => fin(true));
 }
 // 시험 카드를 탭으로 끌어다 놓으면 그 분류로 옮김 (PC)
+// 전체 탭의 분류 묶음: 접기/탭으로 가기, 묶음에 끌어다 놓기
+$('exam-list').addEventListener('click', (e) => {
+  const g = e.target.closest('.ex-group'); if (!g || !e.target.closest('.ex-gh')) return;
+  const c = g.dataset.xg;
+  if (e.target.closest('[data-xg-go]')) return setExTab(c);
+  if (e.target.closest('[data-xg-fold]')) { if (exGFold.has(c)) exGFold.delete(c); else exGFold.add(c); try { localStorage.setItem('myyear-exam-gfold', JSON.stringify([...exGFold])); } catch {} renderExams(); }
+});
+$('exam-list').addEventListener('dragover', (e) => { const g = e.target.closest('.ex-group'); if (!g || !e.dataTransfer.types.includes('text/x-exam')) return; e.preventDefault(); $('exam-list').querySelectorAll('.ex-group.drop').forEach((x) => x !== g && x.classList.remove('drop')); g.classList.add('drop'); });
+$('exam-list').addEventListener('dragleave', (e) => { const g = e.target.closest('.ex-group'); if (g && !g.contains(e.relatedTarget)) g.classList.remove('drop'); });
+$('exam-list').addEventListener('drop', (e) => {
+  const g = e.target.closest('.ex-group'); const id = e.dataTransfer.getData('text/x-exam'); if (!g || !id) return;
+  e.preventDefault(); const x = data.exams.find((v) => v.id === id); if (!x) return;
+  const cat = g.dataset.xg === UNCAT ? '' : g.dataset.xg;
+  if ((x.cat || '') === cat) return renderExams();
+  x.cat = cat; commit(); renderExams(); toast(`"${x.name}"을(를) ${cat || '미분류'}(으)로 옮겼어요`);
+});
 $('exam-list').addEventListener('dragstart', (e) => { const c = e.target.closest?.('[data-exam]'); if (!c) return; e.dataTransfer.setData('text/x-exam', c.dataset.exam); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
 $('exam-list').addEventListener('dragend', (e) => { e.target.closest?.('[data-exam]')?.classList.remove('dragging'); $('exam-tabs').querySelectorAll('.drop').forEach((t) => t.classList.remove('drop')); });
 $('exam-tabs').addEventListener('dragover', (e) => { const t = e.target.closest('.xt[data-xt]'); if (!t || !e.dataTransfer.types.includes('text/x-exam')) return; e.preventDefault(); $('exam-tabs').querySelectorAll('.drop').forEach((x) => x !== t && x.classList.remove('drop')); t.classList.add('drop'); });
