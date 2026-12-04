@@ -1285,6 +1285,7 @@ function examCard(x) {
     <div class="ex-top">
       <label class="ex-done" title="친 시험이면 체크"><input type="checkbox" data-ex-done ${x.done ? 'checked' : ''} aria-label="${esc(x.name)} 친 시험"><span>${x.done ? '친 시험' : '준비 중'}</span></label>
       ${!x.done && nx ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${nx.date <= today ? '시험 기간' : dLabel(nx.date)}</b>` : ''}
+      <span class="mini-btns ex-topbtns"><button type="button" class="btn small" data-ex-toggle aria-expanded="true" aria-label="${esc(x.name)} 접기" title="접기">▴</button><button type="button" class="btn small" data-ex-open>고치기</button></span>
     </div>
     <h3 class="ex-name">${esc(x.name)}${x.cat && !exTab ? `<span class="ex-cat">📁 ${esc(x.cat)}</span>` : ''}</h3>
     ${nx ? `<p class="ex-next">${x.done ? '시험일' : '다음 시험'} <b>${esc(nx.label || '')} ${sesRange(nx)}</b></p>` : ''}
@@ -1299,7 +1300,6 @@ function examCard(x) {
     ${x.extras.filter((e) => e.label || e.value).length ? `<ul class="ex-extra">${x.extras.filter((e) => e.label || e.value).map((e) => `<li><span>${esc(e.label)}</span>${esc(e.value)}</li>`).join('')}</ul>` : ''}
     ${x.memo ? `<p class="ex-memo">${esc(x.memo)}</p>` : ''}
     </div>` : ''}
-    <div class="ex-btns"><button type="button" class="btn small ex-toggle" data-ex-toggle aria-expanded="${open}">${open ? '접기 ▴' : '일정 보기 ▾'}</button><button type="button" class="btn small ex-edit" data-ex-open>고치기</button></div>
     ${clash.length ? clashBox(x, clash) : ''}
   </article>`;
 }

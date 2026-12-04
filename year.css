@@ -1141,3 +1141,9 @@ details.ex-clash li small{color:#9A6B1E}
 .exam.mini details.mini-clash{flex:1 1 100%;margin:2px 0 0 27px}
 @media(max-width:640px){.exam.mini details.mini-clash{margin:4px 0 0}}
 details.ex-clash b{display:inline;margin:0}
+
+/* 펼친 카드: 접기·고치기 버튼은 D-day 뒤 맨 위에 */
+.exam .ex-top{display:flex;align-items:center;gap:8px}
+.exam .ex-top .ex-d{margin-left:auto}
+.exam .ex-top .ex-topbtns{margin-left:0}
+.exam .ex-top .ex-done + .ex-topbtns{margin-left:auto}
