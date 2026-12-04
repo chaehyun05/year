@@ -1463,21 +1463,50 @@ function typedParse(v, kind) {
 const typedShow = (v, kind) => (v ? (kind === 'm' ? v.replace('-', '.') : v.replace(/-/g, '.')) : '');
 document.querySelectorAll('.qa-typed').forEach((el) => {
   const kind = el.dataset.kind, hid = $(el.dataset.for);
+  // 어디서 치든(앞·중간·뒤) 숫자만 모아서 연.월.일 순서로 다시 맞춤 — 끼워 넣으면 뒤 숫자가 밀림
+  const max = kind === 'm' ? 6 : 8;
+  const fmt = (d) => d.length <= 4 ? d : d.length <= 6 ? `${d.slice(0, 4)}.${d.slice(4)}` : `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}`;
   el.addEventListener('input', (e) => {
-    let v = el.value.replace(/[-/ ]/g, '.').replace(/[^\d.]/g, '').replace(/\.{2,}/g, '.');
-    if (!e.inputType?.startsWith('delete')) {
-      if (/^\d{5,}/.test(v)) v = v.slice(0, 4) + '.' + v.slice(4);                         // 연도 4자리 뒤 점
-      if (kind === 'd') v = v.replace(/^(\d{4}\.\d{2})(\d)/, '$1.$2');                     // 달 2자리 뒤 점
-      if (/^\d{4}$/.test(v) && e.data && /\d/.test(e.data)) v += '.';
-      if (kind === 'd' && /^\d{4}\.\d{2}$/.test(v) && e.data && /\d/.test(e.data)) v += '.';
+    const raw = el.value, caret = el.selectionStart ?? raw.length;
+    let before = raw.slice(0, caret).replace(/\D/g, '');
+    let digits = raw.replace(/\D/g, '');
+    // 2026.3. 처럼 점을 치면 한 자리 달(일)을 03으로
+    if (/[.\-/ ]/.test(e.data || '')) {
+      if (digits.length === 5) { digits = digits.slice(0, 4) + '0' + digits[4]; before = digits; }
+      else if (kind === 'd' && digits.length === 7) { digits = digits.slice(0, 6) + '0' + digits[6]; before = digits; }
     }
-    el.value = v.slice(0, kind === 'm' ? 7 : 10);
-    hid.value = typedParse(el.value, kind);
-    el.classList.toggle('bad', !!el.value && !hid.value && el.value.length >= (kind === 'm' ? 6 : 8));
+    if (digits.length > max) {
+      // 넘치면: 끝에서 치는 중이면 새로 친 숫자를 버리고, 중간에 끼웠으면 맨 뒤를 밀어냄
+      digits = caret >= raw.length ? digits.slice(0, max) : digits.slice(0, max);
+      before = before.slice(0, max);
+    }
+    let v = fmt(digits);
+    // 연도·달이 다 차면 점을 미리 붙여서 바로 다음 칸을 치는 느낌
+    if (!e.inputType?.startsWith('delete') && before.length === digits.length && (digits.length === 4 || (kind === 'd' && digits.length === 6))) v += '.';
+    el.value = v;
+    // 커서: 같은 개수의 숫자 뒤로
+    let pos = 0, n = 0;
+    while (pos < v.length && n < before.length) { if (/\d/.test(v[pos])) n++; pos++; }
+    if (before.length === digits.length) pos = v.length;
+    try { el.setSelectionRange(pos, pos); } catch {}
+    hid.value = typedParse(v, kind) || (kind === 'm' && digits.length === 6 ? '' : '');
+    el.classList.toggle('bad', digits.length === max && !hid.value);
     if (el.dataset.for === 'qa-mfrom' && hid.value && $('qa-mto').value && $('qa-mto').value < hid.value) { $('qa-mto').value = hid.value; }
     qaPreview();
   });
-  el.addEventListener('blur', () => { if (hid.value) el.value = typedShow(hid.value, kind); el.classList.toggle('bad', !!el.value && !hid.value); qaPreview(); });
+  el.addEventListener('keydown', (e) => {
+    // 점 바로 앞에서 지우기: 점 대신 앞 숫자를 지움
+    if (e.key === 'Backspace' && el.selectionStart === el.selectionEnd && el.value[el.selectionStart - 1] === '.') {
+      e.preventDefault();
+      const p = el.selectionStart - 1; el.value = el.value.slice(0, p - 1) + el.value.slice(p);
+      el.setSelectionRange(p - 1, p - 1); el.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }));
+    }
+  });
+  el.addEventListener('blur', () => {
+    const d = el.value.replace(/\D/g, '');
+    if (!hid.value && kind === 'm' && d.length === 5) hid.value = typedParse(`${d.slice(0, 4)}.${d[4]}`, 'm');
+    if (!hid.value && kind === 'd' && d.length === 7) hid.value = typedParse(`${d.slice(0, 4)}.${d.slice(4, 6)}.${d[6]}`, 'd');
+    if (hid.value) el.value = typedShow(hid.value, kind); el.classList.toggle('bad', !!el.value && !hid.value); qaPreview(); });
 });
 // 칩·초기화처럼 코드로 값을 바꿨을 때 보이는 칸도 맞춤 (치고 있는 칸은 건드리지 않음)
 function qaSyncSel() {
