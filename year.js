@@ -642,7 +642,7 @@ document.addEventListener('click', (e) => {
 });
 
 /* ---------------- 화면 전환 ---------------- */
-const VIEWS = ['all', 'year', 'money', 'exam', 'todo', 'mandal'];
+const VIEWS = ['all', 'year', 'money', 'exam', 'todo'];
 let curView = 'all';
 function show(view, year) {
   if (!VIEWS.includes(view)) view = 'all';
@@ -1061,21 +1061,46 @@ function renderMoney() {
   const linked = data.money.useLedger && ledger.state === 'ok';
   $('money-start').disabled = linked;
   if (document.activeElement !== $('money-start')) $('money-start').value = wonInput(effStart());
-  $('money-sum').innerHTML = [
-    ['앞으로 필요한 돈', won(need), `${todo.length}개 계획`],
-    ['지금 모아둔 돈', won(effStart()), linked ? 'PLAN 가계부 잔액' : '직접 입력'],
-    ['모을 예정', won(gather), `${mkLabel(NOW_MK)} ~ ${mkLabel(lastK)}`],
-    [left >= 0 ? '다 쓰고 남는 돈' : '모자라는 돈', won(Math.abs(left)), left >= 0 ? '여유 있어요' : '더 모아야 해요', left >= 0 ? 'ok' : 'bad'],
-  ].map(([l, v, sub, cls]) => `<div class="m-stat${cls ? ' ' + cls : ''}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join('');
-  let verdict;
-  if (!todo.length) verdict = '계획을 적을 때 금액을 넣으면 여기서 언제 얼마가 필요한지 모아 보여 줘요. (한눈에 보기의 칸 · 연도 상세 · 기간 블록 어디서든 넣을 수 있어요)';
-  else if (low.cum >= 0) verdict = `지금 계획대로 모으면 필요한 돈을 제때 다 낼 수 있어요. 가장 빠듯한 때는 ${mkLabel(low.k)}이고, 그때도 ${won(low.cum)}이 남아요.`;
+  // 한눈에 결론
+  const have = effStart() + gather;
+  const W = (n) => `${wonShort(n)}${/[만억]$/.test(wonShort(n)) ? ' 원' : ''}`;
+  let hero;
+  if (!todo.length) hero = `<div class="mh-main"><p class="mh-title">아직 돈이 드는 계획이 없어요</p><p class="mh-sub">계획·기간 블록·시험에 금액을 넣으면 여기서 언제 얼마가 필요한지, 모을 수 있는지 알려 줘요.</p></div>`;
   else {
-    const first = rows.find((r) => r.cum < 0);
-    verdict = `${mkLabel(first.k)}에 ${won(-first.cum)}이 모자라요${first.outs.length ? ` (${first.outs.map((n) => n.text).join(', ')})` : ''}. 지금부터 매달 <b>${won(extra)}</b>씩 더 모으면 끝까지 모자라지 않아요.`;
+    const ok = low.cum >= 0, first = rows.find((r) => r.cum < 0);
+    const pct = Math.min(100, Math.round((have / Math.max(1, need)) * 100));
+    hero = `<div class="mh-main ${ok ? 'ok' : 'bad'}">
+      <p class="mh-title">${ok ? '✓ 지금 계획대로 모으면 충분해요' : `⚠ ${Math.floor(first.k / 12)}년 ${(first.k % 12) + 1}월에 ${W(-first.cum)}이 모자라요`}</p>
+      <p class="mh-sub">${ok ? `가장 빠듯한 ${mkLabel(low.k)}에도 ${W(low.cum)}이 남아요.` : `${have >= need ? '전체 금액은 충분하지만 그 달까지 모이는 돈이 모자라요. ' : ''}지금부터 <b>매달 ${W(extra)}씩 더</b> 모으면 끝까지 모자라지 않아요.${first.outs.length ? ` (${esc(first.outs.map((n) => n.text).join(', '))} 때문)` : ''}`}</p>
+    </div>
+    <div class="mh-eq">
+      <div><span>필요한 돈</span><b>${W(need)}</b><small>${todo.length}개 · ~${mkLabel(lastK)}</small></div>
+      <div class="mh-vs">${have >= need ? '≤' : '>'}</div>
+      <div><span>모을 수 있는 돈</span><b>${W(have)}</b><small>지금 ${W(effStart())} + 앞으로 ${W(gather)}</small></div>
+    </div>
+    <div class="mh-bar" aria-hidden="true"><i class="${have >= need ? 'ok' : 'bad'}" style="width:${pct}%"></i></div>`;
   }
-  $('money-verdict').innerHTML = verdict;
-  $('money-verdict').className = 'money-verdict' + (todo.length ? (low.cum >= 0 ? ' ok' : ' bad') : '');
+  $('money-hero').innerHTML = hero;
+  $('money-hero').className = 'money-hero' + (todo.length ? '' : ' empty');
+  // 달마다 모인 돈 막대
+  $('money-chart-box').hidden = !todo.length && !data.money.sources.length;
+  const hi = Math.max(0, ...rows.map((r) => r.cum)), lo = Math.min(0, ...rows.map((r) => r.cum)), span = Math.max(1, hi - lo);
+  const z = (-lo / span) * 100;
+  $('money-chart').style.setProperty('--z', z + '%');
+  $('money-chart').innerHTML = rows.map((r, i) => {
+    const h = (Math.abs(r.cum) / span) * 100, m = (r.k % 12) + 1, y = Math.floor(r.k / 12);
+    const showY = i === 0 || m === 1;
+    return `<button type="button" class="mc-col${r.cum < 0 ? ' neg' : ''}${r.out ? ' out' : ''}" data-i="${i}" title="${mkLabel(r.k)} · 모인 돈 ${won(r.cum)}${r.out ? ` · 나감 ${won(r.out)} (${esc(r.outs.map((n) => n.text).join(', '))})` : ''}" aria-label="${y}년 ${m}월 모인 돈 ${won(r.cum)}${r.out ? `, ${won(r.out)} 나감` : ''}">
+      <span class="mc-area"><i style="${r.cum >= 0 ? `bottom:${z}%` : `bottom:${z - h}%`};height:${Math.max(h, r.cum ? 1.5 : 0)}%"></i>${r.out ? `<em class="mc-flag" style="bottom:calc(${r.cum >= 0 ? z + h : z}% + 4px)">−${wonShort(r.out)}</em>` : ''}</span>
+      <span class="mc-m">${m}월${showY ? `<small>${y}</small>` : ''}</span></button>`;
+  }).join('');
+  const showDetail = (i) => {
+    const r = rows[i]; if (!r) return;
+    $('money-chart-detail').innerHTML = `<b>${Math.floor(r.k / 12)}년 ${(r.k % 12) + 1}월</b> · 들어옴 <span class="in">+${won(r.inc)}</span>${r.out ? ` · 나감 <span class="out">−${won(r.out)}</span> (${esc(r.outs.map((n) => n.text).join(', '))})` : ''} · 모인 돈 <b class="${r.cum < 0 ? 'out' : ''}">${won(r.cum)}</b>`;
+  };
+  $('money-chart').onclick = (e) => { const c = e.target.closest('.mc-col'); if (c) { $('money-chart').querySelectorAll('.mc-col.on').forEach((x) => x.classList.remove('on')); c.classList.add('on'); showDetail(Number(c.dataset.i)); } };
+  const firstNeg = rows.findIndex((r) => r.cum < 0);
+  showDetail(firstNeg >= 0 ? firstNeg : rows.findIndex((r) => r.out) >= 0 ? rows.findIndex((r) => r.out) : 0);
   // 필요한 돈 목록
   const tag = { todo: '', past: '<em class="n-tag">지난 계획</em>', done: '<em class="n-tag">완료</em>' };
   $('need-list').innerHTML = ns.map((n) => `<li class="need ${n.state}"><button type="button" class="need-btn" ${n.exam ? `data-need-exam="${esc(n.exam)}"` : n.block ? `data-need-bid="${esc(n.bid)}"` : `data-need-y="${n.y}" data-need-m="${n.m}"`}>
@@ -1106,6 +1131,8 @@ $('ledger-link').addEventListener('change', (e) => {
 });
 $('money-start').addEventListener('change', (e) => { data.money.start = parseWon(e.target.value); commit(); renderMoney(); });
 $('money-start').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('src-open').addEventListener('click', () => { $('src-add').hidden = false; $('src-open').hidden = true; $('src-name').focus(); });
+$('src-cancel').addEventListener('click', () => { $('src-add').hidden = true; $('src-open').hidden = false; });
 $('src-kind').addEventListener('change', () => { $('src-to-wrap').hidden = $('src-kind').value === 'once'; });
 $('src-add').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1116,6 +1143,7 @@ $('src-add').addEventListener('submit', (e) => {
   if (kind !== 'once' && to && to < from) { toast('끝나는 달이 시작보다 빨라요'); return $('src-to').focus(); }
   data.money.sources.push({ id: uid(), name: name.slice(0, 60), kind, amount, from, to: kind === 'once' ? '' : to || '' });
   commit(); $('src-name').value = ''; $('src-amount').value = ''; $('src-to').value = '';
+  $('src-add').hidden = true; $('src-open').hidden = false;
   renderMoney(); $('src-name').focus();
 });
 $('src-list').addEventListener('click', (e) => {
@@ -1198,16 +1226,57 @@ function examCard(x) {
       ${study ? `<div><dt>공부 기간</dt><dd>${study}${studyPct != null ? `<i class="t-bar"><i style="width:${studyPct}%"></i></i>` : ''}</dd></div>` : ''}
       ${cost ? `<div><dt>드는 돈</dt><dd>${won(cost)}<small>${[x.fee ? `응시료 ${wonShort(x.fee)}` : '', x.academy ? `학원 ${wonShort(x.academy)}` : '', x.etcCost ? `기타 ${wonShort(x.etcCost)}` : ''].filter(Boolean).join(' · ')}</small></dd></div>` : ''}
     </dl>
-    ${ses.length ? `<ol class="ex-ses">${ses.map((v) => `<li class="${v.date && sesEnd(v) < today ? 'past' : ''}${v.pick ? ' pick' : ''}"><b>${esc(v.label || '회차')}</b><span>${sesRange(v)}</span>${v.pick ? '<em>응시</em>' : ''}</li>`).join('')}</ol>` : ''}
+    ${ses.length ? sesTable(x, ses, nx) : ''}
     ${x.extras.filter((e) => e.label || e.value).length ? `<ul class="ex-extra">${x.extras.filter((e) => e.label || e.value).map((e) => `<li><span>${esc(e.label)}</span>${esc(e.value)}</li>`).join('')}</ul>` : ''}
     <button type="button" class="btn small ex-edit" data-ex-open>자세히 · 고치기</button>
   </article>`;
+}
+/* 회차 일정 표: 회차 | 접수 | 시험 | 발표 — 지난 회차는 흐리게, 다음 회차는 강조 */
+const md = (k) => { const [, m, d] = k.split('-').map(Number); return `${m}.${d}`; };
+const mdRange = (a, b) => (!a ? '' : b && b !== a ? `${md(a)}~${md(b)}` : md(a));
+function sesTable(x, ses, nx) {
+  const today = todayKey();
+  const years = [...new Set(ses.filter((v) => v.date).map((v) => v.date.slice(0, 4)))];
+  const rows = ses.map((v) => {
+    const past = !!v.date && sesEnd(v) < today, isNext = !x.done && nx && v.id === nx.id;
+    const regOpen = v.regFrom && v.regTo && v.regFrom <= today && today <= v.regTo;
+    const yearTag = years.length > 1 && v.date ? `<small>${v.date.slice(2, 4)}년</small>` : '';
+    return `<tr class="${past ? 'past' : ''}${isNext ? ' next' : ''}">
+      <th scope="row">${esc(v.label || '회차')}${v.pick ? '<em class="tag pick">응시</em>' : ''}${isNext && !v.pick ? '<em class="tag">다음</em>' : ''}</th>
+      <td class="${regOpen ? 'open' : ''}">${mdRange(v.regFrom, v.regTo) || '<span class="na">–</span>'}${regOpen ? '<em class="tag open">접수 중</em>' : ''}</td>
+      <td class="exam-day">${yearTag}${v.date ? mdRange(v.date, sesEnd(v)) : '<span class="na">미정</span>'}</td>
+      <td>${v.result ? md(v.result) : '<span class="na">–</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="ses-table-wrap"><table class="ses-table"><caption>${years.length === 1 ? years[0] + '년 ' : ''}시험 일정</caption>
+    <thead><tr><th scope="col">회차</th><th scope="col">접수</th><th scope="col">시험</th><th scope="col">발표</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+// 다가오는 일정: 모든 시험의 접수 시작·마감, 시험, 발표를 날짜순으로
+function examAgenda() {
+  const today = todayKey(), ev = [];
+  for (const x of data.exams || []) {
+    if (x.done) continue;
+    for (const v of x.sessions) {
+      const nm = `${x.name} ${v.label || ''}`.trim();
+      if (v.regFrom) ev.push({ d: v.regFrom, t: '접수 시작', nm, kind: 'reg', e: x.id });
+      if (v.regTo) ev.push({ d: v.regTo, t: '접수 마감', nm, kind: 'regend', e: x.id });
+      if (v.date) ev.push({ d: v.date, d2: sesEnd(v), t: '시험', nm, kind: 'exam', e: x.id, pick: v.pick });
+      if (v.result) ev.push({ d: v.result, t: '발표', nm, kind: 'result', e: x.id });
+    }
+  }
+  const up = ev.filter((v) => (v.d2 || v.d) >= today).sort((a, b) => a.d.localeCompare(b.d) || a.nm.localeCompare(b.nm));
+  if (!up.length) return '';
+  const shown = up.slice(0, 8);
+  return `<section class="agenda" aria-label="다가오는 시험 일정"><h3>다가오는 일정</h3><ol>${shown.map((v) => {
+    const n = dayDiff(today, v.d), dl = v.d <= today ? (v.d2 ? '진행 중' : '오늘') : `D-${n}`;
+    return `<li class="k-${v.kind}${n <= 7 ? ' soon' : ''}"><button type="button" data-ex-go="${esc(v.e)}"><span class="ag-date">${shortD(v.d)}${v.d2 && v.d2 !== v.d ? `~${md(v.d2)}` : ''}</span><b class="ag-d">${dl}</b><span class="ag-kind">${v.t}</span><span class="ag-name">${esc(v.nm)}${v.pick ? ' · 응시' : ''}</span></button></li>`;
+  }).join('')}</ol>${up.length > shown.length ? `<p class="ag-more">그 뒤로 ${up.length - shown.length}개 더 있어요</p>` : ''}</section>`;
 }
 function renderExams() {
   const list = data.exams || (data.exams = []);
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';
   const sorted = [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
   $('exam-list').innerHTML = sorted.map(examCard).join('');
+  $('exam-agenda').innerHTML = examAgenda();
   $('exam-empty').hidden = list.length > 0;
   const left = list.filter((x) => !x.done), cost = left.reduce((a, x) => a + (x.fee || 0) + (x.academy || 0) + (x.etcCost || 0), 0);
   $('exam-sum').textContent = list.length ? `준비 중 ${left.length}개 · 친 시험 ${list.length - left.length}개${cost ? ` · 앞으로 드는 돈 ${won(cost)}` : ''}` : '';
@@ -1338,6 +1407,7 @@ $('ex-delete').addEventListener('click', () => {
   const gone = data.exams.splice(i, 1)[0]; commit(); closeExam(); renderAll();
   toast(`"${gone.name}" 시험을 지웠어요`, '되돌리기', () => { data.exams.splice(i, 0, gone); commit(); renderAll(); });
 });
+$('exam-agenda').addEventListener('click', (e) => { const b = e.target.closest('[data-ex-go]'); if (b) openExam(b.dataset.exGo); });
 $('exam-list').addEventListener('click', (e) => {
   const card = e.target.closest('[data-exam]'); if (!card) return;
   if (e.target.closest('[data-ex-open]')) openExam(card.dataset.exam);

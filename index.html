@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=32">
+  <link rel="stylesheet" href="year.css?v=34">
 </head>
 <body>
   <div class="container">
@@ -52,7 +52,7 @@
         <button type="button" role="tab" id="tab-money" aria-selected="false">돈<span class="tl"> 계획</span></button>
         <button type="button" role="tab" id="tab-exam" aria-selected="false">시험</button>
         <button type="button" role="tab" id="tab-todo" aria-selected="false">할 일</button>
-        <button type="button" role="tab" id="tab-mandal" aria-selected="false">만다라트</button>
+        <button type="button" role="tab" id="tab-mandal" aria-selected="false" hidden>만다라트</button>
       </nav>
 
       <!-- 1. 연도별 한눈에 -->
@@ -129,8 +129,12 @@
       <!-- 돈 계획 -->
       <section class="card" id="view-money" role="tabpanel" aria-labelledby="tab-money" hidden>
         <div class="table-header"><h2>돈 계획</h2><p class="money-lead">계획에 넣은 금액을 모아서, 언제 얼마가 필요하고 어떻게 모을지 보여 줘요.</p></div>
-        <div class="money-sum" id="money-sum"></div>
-        <p class="money-verdict" id="money-verdict" role="status"></p>
+        <div class="money-hero" id="money-hero" role="status"></div>
+        <section class="money-chart-box" id="money-chart-box">
+          <h3>달마다 모인 돈 <small>막대가 빨가면 그 달에 돈이 모자라요 · 막대를 누르면 자세히</small></h3>
+          <div class="m-chart-scroll"><div class="m-chart" id="money-chart"></div></div>
+          <p class="mc-detail" id="money-chart-detail"></p>
+        </section>
         <div class="money-grid">
           <section class="money-col">
             <h3>필요한 돈 <small>누르면 그 계획으로 가요</small></h3>
@@ -143,7 +147,8 @@
             <label class="money-start"><span>지금 모아둔 돈</span><input type="text" id="money-start" class="pw-input" inputmode="numeric" placeholder="0" aria-label="지금 모아둔 돈(원)"><em>원</em></label>
             <ul class="src-list" id="src-list"></ul>
             <p class="money-empty" id="src-empty">알바, 용돈 저축, 적금, 장학금처럼 돈이 들어오는 방법을 추가하세요.</p>
-            <form class="src-add" id="src-add" autocomplete="off">
+            <button type="button" class="btn src-open" id="src-open">＋ 모으는 방법 추가</button>
+            <form class="src-add" id="src-add" autocomplete="off" hidden>
               <input type="text" id="src-name" class="pw-input" maxlength="60" placeholder="예: 알바 저축, 적금, 장학금" aria-label="모으는 방법 이름">
               <div class="src-row">
                 <select id="src-kind" class="pw-input" aria-label="얼마나 자주"><option value="monthly">매달</option><option value="once">한 번</option></select>
@@ -153,18 +158,18 @@
                 <label><span>시작</span><input type="month" id="src-from" class="pw-input" aria-label="시작하는 달(한 번이면 받는 달)"></label>
                 <label id="src-to-wrap"><span>끝 (비우면 계속)</span><input type="month" id="src-to" class="pw-input" aria-label="끝나는 달"></label>
               </div>
-              <button class="btn primary" type="submit">＋ 모으는 방법 추가</button>
+              <div class="src-row src-btns"><button class="btn" type="button" id="src-cancel">취소</button><button class="btn primary" type="submit">추가</button></div>
             </form>
           </section>
         </div>
-        <h3 class="flow-title">달별로 보면</h3>
-        <div class="money-flow" id="money-flow"></div>
+        <details class="flow-details"><summary>달별 숫자로 보기</summary><div class="money-flow" id="money-flow"></div></details>
       </section>
 
       <!-- 시험 -->
       <section class="card" id="view-exam" role="tabpanel" aria-labelledby="tab-exam" hidden>
         <div class="table-header"><h2>시험</h2><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
         <p class="exam-sum" id="exam-sum"></p>
+        <div id="exam-agenda"></div>
         <div class="exam-list" id="exam-list"></div>
         <p class="money-empty" id="exam-empty">치고 싶은 시험을 추가해 보세요. 회차별 시험일·접수 기간, 공부 기간, 응시료·학원비, 그 밖에 필요한 내용을 적어 둘 수 있어요.</p>
       </section>
@@ -425,6 +430,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=bclick1"></script>
+  <script src="year.js?v=money3"></script>
 </body>
 </html>
