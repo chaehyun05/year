@@ -365,7 +365,8 @@
       <form id="room-del-form" class="room-del-form">
         <h3 id="room-del-title">기록방 완전 삭제</h3>
         <p class="del-desc"><b id="room-del-name"></b> 기록방의 <b>연도 계획 · 할 일 · 만다라트</b>를 모두 지워요. 되돌릴 수 없으니 필요하면 먼저 백업 파일을 저장하세요.</p>
-        <p class="del-note">같은 이름의 주간 플래너(plan) 기록은 지워지지 않아요.</p>
+        <p class="del-note" id="room-del-note">같은 이름의 PLAN 기록방이 있는지 확인하는 중…</p>
+        <label class="ren-also" id="room-del-also-wrap" hidden><input type="checkbox" id="room-del-also"> 같은 이름의 <b>PLAN</b> 기록방도 같이 지우기 <small>(계획·식단·습관·루틴·가계부 전부)</small></label>
         <button type="button" class="btn" id="room-del-backup">백업 파일 먼저 저장</button>
         <label class="memo-label" for="room-del-password">삭제 비밀번호 <small>주간 플래너와 같은 비밀번호</small></label>
         <input type="password" id="room-del-password" class="pw-input" inputmode="numeric" autocomplete="off" required>
@@ -382,7 +383,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="supabase-config.js"></script>
-  <script src="rooms.js?v=10"></script>
-  <script src="year.js?v=ren1"></script>
+  <script src="rooms.js?v=11"></script>
+  <script src="year.js?v=del2"></script>
 </body>
 </html>

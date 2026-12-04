@@ -1774,6 +1774,14 @@ $('room-delete').addEventListener('click', () => {
   $('room-del-name').textContent = `"${$('title-room').textContent}"`;
   $('room-del-password').value = ''; $('room-del-error').textContent = '';
   $('room-del-submit').disabled = false;
+  $('room-del-also').checked = false; $('room-del-also-wrap').hidden = true;
+  $('room-del-note').hidden = false; $('room-del-note').textContent = '같은 이름의 PLAN 기록방이 있는지 확인하는 중…';
+  const nm = $('title-room').textContent;
+  (window.MyRooms?.roomExists ? window.MyRooms.roomExists('plan', nm) : Promise.resolve(false)).then((yes) => {
+    if ($('room-del-modal').hidden || $('title-room').textContent !== nm) return;
+    $('room-del-also-wrap').hidden = !yes; $('room-del-note').hidden = yes;
+    $('room-del-note').textContent = '같은 이름의 PLAN 기록방은 없어요.';
+  }).catch(() => { $('room-del-note').textContent = '같은 이름의 PLAN 기록방은 지워지지 않아요.'; });
   $('room-del-modal').hidden = false;
   setTimeout(() => $('room-del-password').focus(), 30);
 });
@@ -1784,14 +1792,20 @@ $('room-del-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const pw = $('room-del-password').value; if (!pw) return;
   const name = $('title-room').textContent;
-  if (!confirm(`"${name}" 기록방의 연도 계획을 정말 모두 지울까요?`)) return;
+  const also = $('room-del-also').checked && !$('room-del-also-wrap').hidden;
+  if (!confirm(also ? `"${name}" 기록방을 YEAR와 PLAN 둘 다 정말 모두 지울까요?\n(연도 계획·할 일·시험 + 주간 계획·식단·습관·루틴·가계부)` : `"${name}" 기록방의 연도 계획을 정말 모두 지울까요?`)) return;
   $('room-del-submit').disabled = true; $('room-del-error').textContent = '';
   try {
     await cloud.remove(pw);
     try { localStorage.removeItem(ROOM_KEY); localStorage.removeItem(DATA_KEY); } catch {}
     window.MyRooms?.dropSite?.(name, 'year');
     RoomTabs.drop(name);
-    alert('기록방을 삭제했어요. 같은 이름으로 다시 들어가면 빈 기록으로 시작해요.');
+    let planMsg = '';
+    if (also) {
+      try { await window.MyRooms.deleteRoom('plan', name, pw); planMsg = '\nPLAN 기록방도 같이 지웠어요.'; }
+      catch (x) { planMsg = '\nPLAN 기록방은 지우지 못했어요: ' + (x.message.includes('CONFLICT') ? 'PLAN이 다른 곳에서 막 바뀌었어요. PLAN에서 따로 지워 주세요.' : x.message); }
+    }
+    alert('기록방을 삭제했어요. 같은 이름으로 다시 들어가면 빈 기록으로 시작해요.' + planMsg);
     location.hash = ''; location.reload();
   } catch (err) {
     const m = err.message || '';
