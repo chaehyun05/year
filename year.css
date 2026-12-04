@@ -764,3 +764,7 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
   .qa-ym select{flex:1;min-width:0;font-size:16px}
   .qa-when .qa-submit{flex:1 1 100%;margin-left:0}
 }
+.qa-typed{width:128px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#qa-block-row .qa-typed{width:150px}
+.qa-typed.bad{border-color:var(--danger)!important;background:#FFF6F6!important}
+@media(max-width:640px){.qa-typed,#qa-block-row .qa-typed{width:100%}#qa-block-row > .qa-field{flex:1 1 0}#qa-month-row > .qa-field{flex:1 1 0!important}}

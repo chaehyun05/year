@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=28">
+  <link rel="stylesheet" href="year.css?v=29">
 </head>
 <body>
   <div class="container">
@@ -61,7 +61,7 @@
           <summary><span class="qa-plus" aria-hidden="true">＋</span> 계획 추가 <small>여러 달에 걸친 계획이나 날짜 기간을 한 번에 넣어요</small></summary>
           <form id="qa-form" autocomplete="off">
             <div class="qa-row">
-              <label class="qa-field qa-text"><span>계획</span><span class="qa-name-wrap"><button type="button" class="qa-dot" id="qa-dot" aria-label="색 고르기" aria-expanded="false" title="색 바꾸기"></button><input type="text" id="qa-text" maxlength="200" placeholder="예: 토익 공부, 유럽 여행, 포트폴리오"></span></label>
+              <label class="qa-field qa-text"><span>계획</span><span class="qa-name-wrap"><button type="button" class="qa-dot" id="qa-dot" aria-label="색 고르기" aria-expanded="false" title="색 바꾸기"></button><input type="text" id="qa-text" maxlength="200"></span></label>
               <button type="button" class="btn qa-cost-btn" id="qa-cost-btn">＋ 금액 추가</button>
               <label class="qa-field qa-cost" id="qa-cost-wrap" hidden><span>금액</span><span class="qa-cost-in"><input type="text" id="qa-cost" class="won-in" inputmode="numeric" placeholder="0" aria-label="금액(원)"><button type="button" class="qa-cost-x" id="qa-cost-x" aria-label="금액 빼기" title="금액 빼기">×</button></span></label>
               <div class="qa-field"><span>종류</span>
@@ -74,9 +74,9 @@
             <div class="qa-colors-pop" id="qa-colors-pop" hidden><span>색 <small>새 계획은 안 겹치는 색으로 자동으로 골라 둬요</small></span><div class="qa-colors" id="qa-colors" role="group" aria-label="색"></div></div>
             <div class="qa-row qa-when">
               <div class="qa-part" id="qa-month-row">
-                <div class="qa-field"><span>시작</span><span class="qa-ym"><select id="qa-mfrom-y" aria-label="시작 연도"></select><select id="qa-mfrom-m" aria-label="시작 달"></select></span><input type="hidden" id="qa-mfrom"></div>
+                <label class="qa-field"><span>시작</span><input type="text" class="qa-typed" id="qa-mfrom-t" data-for="qa-mfrom" data-kind="m" inputmode="numeric" maxlength="7" placeholder="2026.12" aria-label="시작 (연도.달)"><input type="hidden" id="qa-mfrom"></label>
                 <span class="qa-dash">~</span>
-                <div class="qa-field"><span>끝</span><span class="qa-ym"><select id="qa-mto-y" aria-label="끝 연도"></select><select id="qa-mto-m" aria-label="끝 달"></select></span><input type="hidden" id="qa-mto"></div>
+                <label class="qa-field"><span>끝</span><input type="text" class="qa-typed" id="qa-mto-t" data-for="qa-mto" data-kind="m" inputmode="numeric" maxlength="7" placeholder="2027.05" aria-label="끝 (연도.달)"><input type="hidden" id="qa-mto"></label>
                 <div class="qa-quick" role="group" aria-label="빠른 기간">
                   <button type="button" class="chip-btn" data-qa="1">이번 달</button>
                   <button type="button" class="chip-btn" data-qa="3">3개월</button>
@@ -86,9 +86,9 @@
                 </div>
               </div>
               <div class="qa-part" id="qa-block-row" hidden>
-                <label class="qa-field"><span>시작</span><input type="date" id="qa-dfrom"></label>
+                <label class="qa-field"><span>시작</span><input type="text" class="qa-typed" id="qa-dfrom-t" data-for="qa-dfrom" data-kind="d" inputmode="numeric" maxlength="10" placeholder="2026.12.04" aria-label="시작 날짜 (연도.달.일)"><input type="hidden" id="qa-dfrom"></label>
                 <span class="qa-dash">~</span>
-                <label class="qa-field"><span>끝</span><input type="date" id="qa-dto"></label>
+                <label class="qa-field"><span>끝</span><input type="text" class="qa-typed" id="qa-dto-t" data-for="qa-dto" data-kind="d" inputmode="numeric" maxlength="10" placeholder="2026.12.31" aria-label="끝 날짜 (연도.달.일)"><input type="hidden" id="qa-dto"></label>
               </div>
               <p class="qa-preview" id="qa-preview" hidden></p>
               <button type="submit" class="btn primary qa-submit">추가</button>
@@ -423,6 +423,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=pen3"></script>
+  <script src="year.js?v=pen4"></script>
 </body>
 </html>

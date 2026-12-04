@@ -1451,27 +1451,42 @@ document.querySelectorAll('input[name="qa-mode"]').forEach((r) => r.addEventList
 $('qa-colors').addEventListener('click', (e) => { const b = e.target.closest('[data-qa-color]'); if (!b) return; qaColor = b.dataset.qaColor; qaTouched = true; qaRenderColors(); qaPop(false); $('qa-text').focus(); });
 function qaPop(on) { $('qa-colors-pop').hidden = !on; $('qa-dot').setAttribute('aria-expanded', String(on)); }
 $('qa-dot').addEventListener('click', (e) => { e.preventDefault(); qaPop($('qa-colors-pop').hidden); });
-/* 시작·끝 달: 연도/달 고르기 (키보드로 연도를 칠 때 6자리까지 들어가던 문제 없앰) */
-function qaFillSel() {
-  const ys = new Set(); for (let y = THIS_YEAR - 2; y <= THIS_YEAR + 10; y++) ys.add(y); for (const y of data.years) ys.add(y);
-  const yo = [...ys].sort((a, b) => a - b).map((y) => `<option value="${y}">${y}년</option>`).join('');
-  const mo = MONTHS.map((m) => `<option value="${m}">${m}월</option>`).join('');
-  for (const id of ['qa-mfrom', 'qa-mto']) { $(id + '-y').innerHTML = yo; $(id + '-m').innerHTML = mo; }
+/* 시작·끝: 키보드로 2026.12 / 2026.12.25 처럼 치기 (숫자만 쳐도 점은 자동) */
+function typedParse(v, kind) {
+  const parts = v.split('.').filter(Boolean);
+  if (parts.length < (kind === 'm' ? 2 : 3) || parts[0].length !== 4) return '';
+  const y = +parts[0], m = +parts[1], d = kind === 'd' ? +parts[2] : 1;
+  if (!(y >= 2000 && y <= 2099) || !(m >= 1 && m <= 12)) return '';
+  if (kind === 'd' && !(d >= 1 && d <= dim(y, m))) return '';
+  return kind === 'm' ? `${y}-${String(m).padStart(2, '0')}` : dkey(y, m, d);
 }
+const typedShow = (v, kind) => (v ? (kind === 'm' ? v.replace('-', '.') : v.replace(/-/g, '.')) : '');
+document.querySelectorAll('.qa-typed').forEach((el) => {
+  const kind = el.dataset.kind, hid = $(el.dataset.for);
+  el.addEventListener('input', (e) => {
+    let v = el.value.replace(/[-/ ]/g, '.').replace(/[^\d.]/g, '').replace(/\.{2,}/g, '.');
+    if (!e.inputType?.startsWith('delete')) {
+      if (/^\d{5,}/.test(v)) v = v.slice(0, 4) + '.' + v.slice(4);                         // 연도 4자리 뒤 점
+      if (kind === 'd') v = v.replace(/^(\d{4}\.\d{2})(\d)/, '$1.$2');                     // 달 2자리 뒤 점
+      if (/^\d{4}$/.test(v) && e.data && /\d/.test(e.data)) v += '.';
+      if (kind === 'd' && /^\d{4}\.\d{2}$/.test(v) && e.data && /\d/.test(e.data)) v += '.';
+    }
+    el.value = v.slice(0, kind === 'm' ? 7 : 10);
+    hid.value = typedParse(el.value, kind);
+    el.classList.toggle('bad', !!el.value && !hid.value && el.value.length >= (kind === 'm' ? 6 : 8));
+    if (el.dataset.for === 'qa-mfrom' && hid.value && $('qa-mto').value && $('qa-mto').value < hid.value) { $('qa-mto').value = hid.value; }
+    qaPreview();
+  });
+  el.addEventListener('blur', () => { if (hid.value) el.value = typedShow(hid.value, kind); el.classList.toggle('bad', !!el.value && !hid.value); qaPreview(); });
+});
+// 칩·초기화처럼 코드로 값을 바꿨을 때 보이는 칸도 맞춤 (치고 있는 칸은 건드리지 않음)
 function qaSyncSel() {
-  for (const id of ['qa-mfrom', 'qa-mto']) {
-    const v = $(id).value || $('qa-mfrom').value; if (!/^\d{4}-\d{2}$/.test(v)) continue;
-    const [y, m] = v.split('-').map(Number);
-    if (![...$(id + '-y').options].some((o) => Number(o.value) === y)) qaFillSel();
-    $(id + '-y').value = String(y); $(id + '-m').value = String(m);
-  }
+  document.querySelectorAll('.qa-typed').forEach((el) => {
+    if (document.activeElement === el) return;
+    const hid = $(el.dataset.for); el.value = typedShow(hid.value, el.dataset.kind); el.classList.remove('bad');
+  });
 }
-['qa-mfrom', 'qa-mto'].forEach((id) => ['-y', '-m'].forEach((suf) => $(id + suf).addEventListener('change', () => {
-  $(id).value = `${$(id + '-y').value}-${String($(id + '-m').value).padStart(2, '0')}`;
-  // 시작을 끝보다 뒤로 옮기면 끝도 같이
-  if ($('qa-mto').value && $('qa-mto').value < $('qa-mfrom').value) $('qa-mto').value = $('qa-mfrom').value;
-  qaPreview();
-})));
+function qaFillSel() {}
 $('qa-text').addEventListener('input', () => { const before = qaColor; qaAutoColor(); if (qaColor !== before) qaRenderColors(); });
 document.querySelectorAll('[data-qa]').forEach((b) => b.addEventListener('click', () => {
   const q = b.dataset.qa, y = THIS_YEAR;
@@ -1487,8 +1502,8 @@ $('qa-form').addEventListener('submit', (e) => {
   if (!text) { toast('계획 이름을 적어 주세요'); return $('qa-text').focus(); }
   if (qaMode() === 'month') {
     const r = qaMonths();
-    if (!r) { toast('시작을 골라 주세요'); return $('qa-mfrom').focus(); }
-    if (r.err) { toast(r.err); return $('qa-mto').focus(); }
+    if (!r) { toast('시작을 2026.12처럼 적어 주세요'); return $('qa-mfrom-t').focus(); }
+    if (r.err) { toast(r.err); return $('qa-mto-t').focus(); }
     if (r.n > 60) { toast('한 번에 60개월까지 넣을 수 있어요'); return; }
     ensureYears(Math.floor(r.a / 12), Math.floor(r.b / 12));
     const g = uid();
@@ -1498,8 +1513,8 @@ $('qa-form').addEventListener('submit', (e) => {
     toast(`"${text}"을(를) ${r.n}개월에 넣었어요`, '되돌리기', () => undo());
   } else {
     const f = $('qa-dfrom').value, t = $('qa-dto').value || f;
-    if (!f) { toast('시작 날짜를 골라 주세요'); return $('qa-dfrom').focus(); }
-    if (t < f) { toast('끝나는 날이 시작보다 빨라요'); return $('qa-dto').focus(); }
+    if (!f) { toast('시작 날짜를 2026.12.25처럼 적어 주세요'); return $('qa-dfrom-t').focus(); }
+    if (t < f) { toast('끝나는 날이 시작보다 빨라요'); return $('qa-dto-t').focus(); }
     ensureYears(Number(f.slice(0, 4)), Number(t.slice(0, 4)));
     data.blocks.push({ id: uid(), text: text.slice(0, 60), from: f, to: t, color: qaColor, ...(cost ? { cost } : {}) });
     commit(); renderAll();
