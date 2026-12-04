@@ -768,3 +768,6 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 #qa-block-row .qa-typed{width:150px}
 .qa-typed.bad{border-color:var(--danger)!important;background:#FFF6F6!important}
 @media(max-width:640px){.qa-typed,#qa-block-row .qa-typed{width:100%}#qa-block-row > .qa-field{flex:1 1 0}#qa-month-row > .qa-field{flex:1 1 0!important}}
+.year-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
+.qa-text input::placeholder{color:#A9B0C4;font-weight:500}
+@media(max-width:640px){.year-actions .btn{flex:1 1 0;min-height:42px;padding:0 6px;font-size:13px}}

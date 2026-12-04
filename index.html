@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=29">
+  <link rel="stylesheet" href="year.css?v=30">
 </head>
 <body>
   <div class="container">
@@ -61,7 +61,7 @@
           <summary><span class="qa-plus" aria-hidden="true">＋</span> 계획 추가 <small>여러 달에 걸친 계획이나 날짜 기간을 한 번에 넣어요</small></summary>
           <form id="qa-form" autocomplete="off">
             <div class="qa-row">
-              <label class="qa-field qa-text"><span>계획</span><span class="qa-name-wrap"><button type="button" class="qa-dot" id="qa-dot" aria-label="색 고르기" aria-expanded="false" title="색 바꾸기"></button><input type="text" id="qa-text" maxlength="200"></span></label>
+              <label class="qa-field qa-text"><span>계획</span><span class="qa-name-wrap"><button type="button" class="qa-dot" id="qa-dot" aria-label="색 고르기" aria-expanded="false" title="색 바꾸기"></button><input type="text" id="qa-text" maxlength="200" placeholder="계획 이름을 적어 주세요"></span></label>
               <button type="button" class="btn qa-cost-btn" id="qa-cost-btn">＋ 금액 추가</button>
               <label class="qa-field qa-cost" id="qa-cost-wrap" hidden><span>금액</span><span class="qa-cost-in"><input type="text" id="qa-cost" class="won-in" inputmode="numeric" placeholder="0" aria-label="금액(원)"><button type="button" class="qa-cost-x" id="qa-cost-x" aria-label="금액 빼기" title="금액 빼기">×</button></span></label>
               <div class="qa-field"><span>종류</span>
@@ -97,16 +97,16 @@
         </details>
         <div class="table-header">
           <h2>연도별 계획</h2>
-          <div class="actions">
-            <button type="button" class="btn ghost" id="year-manage">연도 지우기</button>
-            <button type="button" class="btn" id="year-add-prev">＋ 이전 연도</button>
-            <button type="button" class="btn primary" id="year-add-next">＋ 다음 연도</button>
-          </div>
         </div>
         <div class="sheet">
           <div class="overview-scroll">
             <div class="gantt" id="overview" role="group" aria-label="연도별 월 계획표"></div>
           </div>
+        </div>
+        <div class="actions year-actions">
+          <button type="button" class="btn ghost" id="year-manage">연도 지우기</button>
+          <button type="button" class="btn" id="year-add-prev">＋ 이전 연도</button>
+          <button type="button" class="btn" id="year-add-next">＋ 다음 연도</button>
         </div>
       </section>
 
