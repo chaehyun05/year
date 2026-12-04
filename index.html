@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=16">
+  <link rel="stylesheet" href="year.css?v=17">
 </head>
 <body>
   <div class="container">
@@ -57,6 +57,7 @@
         <div class="table-header">
           <h2>연도별 계획</h2>
           <div class="actions">
+            <button type="button" class="btn ghost" id="year-manage">연도 지우기</button>
             <button type="button" class="btn" id="year-add-prev">＋ 이전 연도</button>
             <button type="button" class="btn primary" id="year-add-next">＋ 다음 연도</button>
           </div>
@@ -97,6 +98,7 @@
           </section>
           <section class="money-col">
             <h3>어떻게 모을까</h3>
+            <div class="ledger-link" id="ledger-link" aria-live="polite"></div>
             <label class="money-start"><span>지금 모아둔 돈</span><input type="text" id="money-start" class="pw-input" inputmode="numeric" placeholder="0" aria-label="지금 모아둔 돈(원)"><em>원</em></label>
             <ul class="src-list" id="src-list"></ul>
             <p class="money-empty" id="src-empty">알바, 용돈 저축, 적금, 장학금처럼 돈이 들어오는 방법을 추가하세요.</p>
@@ -242,6 +244,15 @@
       </div>
     </div>
   </div>
+  <!-- 연도 지우기 -->
+  <div class="modal-backdrop" id="years-modal" hidden>
+    <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="years-title">
+      <div class="modal-head"><h3 id="years-title">연도 지우기</h3><button type="button" class="btn icon" id="years-close" aria-label="닫기">×</button></div>
+      <ul class="years-list" id="years-list"></ul>
+      <p class="del-desc" id="years-note"></p>
+      <div class="modal-buttons"><button type="button" class="btn primary" id="years-done">완료</button></div>
+    </div>
+  </div>
   <!-- 기록방 복제 -->
   <div class="modal-backdrop" id="room-dup-modal" hidden>
     <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="room-dup-title">
@@ -282,6 +293,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=6"></script>
-  <script src="year.js?v=money1"></script>
+  <script src="year.js?v=money2"></script>
 </body>
 </html>

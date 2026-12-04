@@ -61,6 +61,7 @@ function validate(raw) {
   const MRE = /^\d{4}-\d{2}$/, rm = raw.money && typeof raw.money === 'object' ? raw.money : {};
   const money = {
     start: okWon(rm.start) ? rm.start : 0,
+    useLedger: rm.useLedger === true,
     sources: (Array.isArray(rm.sources) ? rm.sources : []).filter((x) => x && typeof x.name === 'string' && okWon(x.amount) && MRE.test(x.from)).slice(0, 100)
       .map((x) => ({ id: typeof x.id === 'string' ? x.id : uid(), name: x.name.slice(0, 60), kind: x.kind === 'once' ? 'once' : 'monthly', amount: x.amount, from: x.from, to: x.kind !== 'once' && MRE.test(x.to) && x.to >= x.from ? x.to : '' })),
   };
@@ -758,7 +759,17 @@ const cloud = (() => {
     dirty = false; loaded = false;
     try { localStorage.removeItem(cacheKey()); } catch {}
   }
-  return { open, queue, refresh, cacheKey, remove, flush, copyTo, get loaded() { return loaded; } };
+  // 같은 이름의 PLAN 기록방에서 가계부 읽기 (읽기만)
+  async function readPlanLedger(name) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('myplan-room-v1:' + name));
+    const k = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const r = await rpc('read_shared_planner', { p_key: k });
+    if (!r || !r.payload || !Object.values(r.payload).some((v) => v != null)) return null;
+    let led = null; try { led = JSON.parse(r.payload['myplan-ledger-v1'] || 'null'); } catch {}
+    const entries = (Array.isArray(led?.entries) ? led.entries : []).filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && Number.isFinite(e.amount) && e.amount > 0);
+    return { entries, hasLedger: !!led };
+  }
+  return { open, queue, refresh, cacheKey, remove, flush, copyTo, readPlanLedger, get loaded() { return loaded; } };
 })();
 
 
@@ -870,7 +881,7 @@ function moneyFlow(ns) {
   let end = NOW_MK + 11;
   for (const n of todo) end = Math.max(end, n.mk);
   end = Math.min(end, NOW_MK + 119);
-  const rows = []; let cum = data.money.start, extra = 0;
+  const rows = []; let cum = effStart(), extra = 0;
   for (let k = NOW_MK, i = 0; k <= end; k++, i++) {
     const inc = incomeAt(k), outs = todo.filter((n) => n.mk === k), out = outs.reduce((a, n) => a + n.cost, 0);
     cum += inc - out;
@@ -879,18 +890,64 @@ function moneyFlow(ns) {
   }
   return { rows, extra: Math.ceil(extra / 1000) * 1000, todo };
 }
+let ledger = { room: null, at: 0, state: 'idle', info: null };
+function ledgerStats(entries) {
+  const sum = (arr, t) => arr.filter((e) => e.type === t).reduce((a, e) => a + Math.round(e.amount), 0);
+  const ym = mkStr(NOW_MK);
+  const cur = entries.filter((e) => e.date.slice(0, 7) === ym);
+  // 지난 3달(이번 달 빼고) 평균 저축 = 수입 − 지출
+  const prev = [1, 2, 3].map((d) => mkStr(NOW_MK - d)).filter((m) => entries.some((e) => e.date.slice(0, 7) === m));
+  const avg = prev.length ? Math.round(prev.reduce((a, m) => { const l = entries.filter((e) => e.date.slice(0, 7) === m); return a + sum(l, 'in') - sum(l, 'out'); }, 0) / prev.length) : null;
+  return { balance: sum(entries, 'in') - sum(entries, 'out'), inNow: sum(cur, 'in'), outNow: sum(cur, 'out'), avg, avgMonths: prev.length };
+}
+function loadLedger(force) {
+  const room = $('title-room').hidden ? '' : $('title-room').textContent;
+  if (!room) return;
+  if (!force && ledger.room === room && (ledger.state === 'loading' || Date.now() - ledger.at < 60000)) return;
+  ledger = { room, at: Date.now(), state: 'loading', info: null };
+  cloud.readPlanLedger(room).then((info) => {
+    if (ledger.room !== room) return;
+    ledger = { room, at: Date.now(), state: info ? 'ok' : 'none', info: info ? { ...info, ...ledgerStats(info.entries) } : null };
+    if (curView === 'money') renderMoney();
+  }).catch((e) => { if (ledger.room === room) { ledger = { room, at: Date.now(), state: 'err', info: null, err: e.message }; if (curView === 'money') renderMoney(); } });
+}
+const effStart = () => (data.money.useLedger && ledger.state === 'ok' ? Math.max(0, ledger.info.balance) : data.money.start);
+function renderLedgerLink() {
+  const L = ledger, room = esc(L.room || '');
+  let h;
+  if (L.state === 'loading' || L.state === 'idle') h = `<p class="ll-msg">PLAN의 "${room}" 가계부를 확인하는 중…</p>`;
+  else if (L.state === 'err') h = `<p class="ll-msg">PLAN 가계부를 불러오지 못했어요: ${esc(L.err)} <button type="button" class="btn small" data-ll-refresh>다시 시도</button></p>`;
+  else if (L.state === 'none') h = `<p class="ll-msg">같은 이름(<b>${room}</b>)의 PLAN 기록방이 없어요. PLAN에서 같은 이름으로 기록방을 열고 가계부를 쓰면 여기와 자동으로 연결돼요.</p>`;
+  else {
+    const i = L.info;
+    h = `<div class="ll-head"><b>PLAN 가계부 연결됨</b><span>"${room}"</span><button type="button" class="btn small" data-ll-refresh aria-label="가계부 새로 불러오기">↻</button></div>
+      ${i.entries.length ? `<div class="ll-stats">
+        <div><span>가계부 잔액</span><b class="${i.balance < 0 ? 'neg' : ''}">${won(i.balance)}</b><small>전체 수입 − 지출</small></div>
+        <div><span>이번 달</span><b>+${wonShort(i.inNow)} / −${wonShort(i.outNow)}</b><small>수입 / 지출</small></div>
+        <div><span>평균 저축</span><b class="${(i.avg || 0) < 0 ? 'neg' : ''}">${i.avg == null ? '—' : `월 ${won(i.avg)}`}</b><small>${i.avgMonths ? `지난 ${i.avgMonths}달 기준` : '지난달 기록 없음'}</small></div>
+      </div>
+      <label class="ll-check"><input type="checkbox" id="ll-use" ${data.money.useLedger ? 'checked' : ''}> 가계부 잔액을 <b>지금 모아둔 돈</b>으로 쓰기</label>
+      ${i.avg > 0 ? `<button type="button" class="btn small" data-ll-avg>평균 저축 월 ${wonShort(i.avg)}을 '매달 모으기'에 추가</button>` : ''}`
+      : '<p class="ll-msg">가계부에 아직 내역이 없어요. PLAN 가계부에 수입·지출을 적으면 여기 잔액과 평균 저축이 보여요.</p>'}`;
+  }
+  $('ledger-link').innerHTML = h;
+  $('ledger-link').className = 'ledger-link ' + L.state;
+}
 function renderMoney() {
   data.money ||= { start: 0, sources: [] };
   const ns = needs(), { rows, extra, todo } = moneyFlow(ns);
   const need = todo.reduce((a, n) => a + n.cost, 0);
   const lastK = rows[rows.length - 1].k;
   const gather = rows.reduce((a, r) => a + r.inc, 0);
-  const left = data.money.start + gather - need;
+  const left = effStart() + gather - need;
   const low = rows.reduce((m, r) => (r.cum < m.cum ? r : m), rows[0]);
-  if (document.activeElement !== $('money-start')) $('money-start').value = wonInput(data.money.start);
+  loadLedger(false); renderLedgerLink();
+  const linked = data.money.useLedger && ledger.state === 'ok';
+  $('money-start').disabled = linked;
+  if (document.activeElement !== $('money-start')) $('money-start').value = wonInput(effStart());
   $('money-sum').innerHTML = [
     ['앞으로 필요한 돈', won(need), `${todo.length}개 계획`],
-    ['지금 모아둔 돈', won(data.money.start), '직접 입력'],
+    ['지금 모아둔 돈', won(effStart()), linked ? 'PLAN 가계부 잔액' : '직접 입력'],
     ['모을 예정', won(gather), `${mkLabel(NOW_MK)} ~ ${mkLabel(lastK)}`],
     [left >= 0 ? '다 쓰고 남는 돈' : '모자라는 돈', won(Math.abs(left)), left >= 0 ? '여유 있어요' : '더 모아야 해요', left >= 0 ? 'ok' : 'bad'],
   ].map(([l, v, sub, cls]) => `<div class="m-stat${cls ? ' ' + cls : ''}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join('');
@@ -919,6 +976,18 @@ function renderMoney() {
       <span class="f-cum"><i style="width:${Math.min(100, (Math.abs(r.cum) / max) * 100)}%"></i><b>${wonShort(r.cum)}</b></span></div>`).join('');
   if (!$('src-from').value) $('src-from').value = mkStr(NOW_MK);
 }
+$('ledger-link').addEventListener('click', (e) => {
+  if (e.target.closest('[data-ll-refresh]')) { loadLedger(true); renderMoney(); return; }
+  if (e.target.closest('[data-ll-avg]') && ledger.info?.avg > 0) {
+    data.money.sources.push({ id: uid(), name: 'PLAN 가계부 평균 저축', kind: 'monthly', amount: ledger.info.avg, from: mkStr(NOW_MK + 1), to: '' });
+    commit(); renderMoney(); toast(`매달 ${won(ledger.info.avg)}씩 모으는 걸로 추가했어요 (다음 달부터)`);
+  }
+});
+$('ledger-link').addEventListener('change', (e) => {
+  if (e.target.id !== 'll-use') return;
+  if (e.target.checked && !data.money.useLedger) data.money.start = data.money.start || 0;
+  data.money.useLedger = e.target.checked; commit(); renderMoney();
+});
 $('money-start').addEventListener('change', (e) => { data.money.start = parseWon(e.target.value); commit(); renderMoney(); });
 $('money-start').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 $('src-kind').addEventListener('change', () => { $('src-to-wrap').hidden = $('src-kind').value === 'once'; });
@@ -1114,13 +1183,33 @@ $('year-add-prev').addEventListener('click', () => { const y = data.years[0] - 1
 
 $('year-prev').addEventListener('click', () => { const i = data.years.indexOf(curYear); if (i > 0) goYear(data.years[i - 1]); });
 $('year-next').addEventListener('click', () => { const i = data.years.indexOf(curYear); if (i < data.years.length - 1) goYear(data.years[i + 1]); });
-$('year-remove').addEventListener('click', () => {
-  if (data.years.length <= 1) return;
-  const c = yearCount(curYear);
-  if (!confirm(`${curYear}년을 표에서 지울까요?${c.total || data.plans[curYear]?.goal ? `\n이 연도의 계획 ${c.total}개와 목표·메모도 함께 지워져요.` : ''}`)) return;
-  const y = curYear; data.years = data.years.filter((x) => x !== y); delete data.plans[y];
-  commit(); history.pushState(null, '', '#all'); show('all'); toast(`${y}년을 지웠어요`);
-});
+/* 연도 지우기 (되돌리기 가능) */
+function removeYear(y) {
+  if (data.years.length <= 1 || !data.years.includes(y)) return false;
+  const years = data.years.slice(), pl = data.plans[y];
+  data.years = data.years.filter((x) => x !== y); delete data.plans[y];
+  commit();
+  if (curView === 'year' && curYear === y) { history.pushState(null, '', '#all'); show('all'); } else renderAll();
+  toast(`${y}년을 지웠어요`, '되돌리기', () => { data.years = years; if (pl) data.plans[y] = pl; commit(); renderAll(); renderYearsModal(); });
+  return true;
+}
+$('year-remove').addEventListener('click', () => removeYear(curYear));
+function renderYearsModal() {
+  if ($('years-modal').hidden) return;
+  const one = data.years.length <= 1;
+  $('years-list').innerHTML = data.years.map((y) => {
+    const c = yearCount(y), blocks = (data.blocks || []).filter((b) => b.from.slice(0, 4) <= String(y) && b.to.slice(0, 4) >= String(y)).length;
+    const info = [c.total ? `계획 ${c.total}개` : '', blocks ? `기간 블록 ${blocks}개` : '', data.plans[y]?.goal ? '목표 있음' : ''].filter(Boolean).join(' · ') || '비어 있음';
+    return `<li><b>${y}년</b><small>${info}</small><button type="button" class="btn small danger" data-yr-del="${y}" ${one ? 'disabled' : ''} aria-label="${y}년 지우기">지우기</button></li>`;
+  }).join('');
+  $('years-note').textContent = one ? '연도는 하나 이상 있어야 해요.' : '지운 연도의 계획·메모·목표도 같이 지워져요. 기간 블록은 남아요. 지운 직후에는 되돌릴 수 있어요.';
+}
+$('year-manage').addEventListener('click', () => { $('years-modal').hidden = false; renderYearsModal(); });
+const closeYears = () => { $('years-modal').hidden = true; };
+$('years-close').addEventListener('click', closeYears);
+$('years-done').addEventListener('click', closeYears);
+$('years-modal').addEventListener('click', (e) => { if (e.target === $('years-modal')) return closeYears(); const b = e.target.closest('[data-yr-del]'); if (b && removeYear(Number(b.dataset.yrDel))) renderYearsModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('years-modal').hidden) closeYears(); });
 $('year-goal-text').addEventListener('input', (e) => { plan(curYear).goal = e.target.value; commit(); });
 
 const months = $('months');

@@ -517,3 +517,28 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .money-col,.money-grid > *{min-width:0}
 .src-row input,.src-row select,.money-start input{min-width:0;width:100%;box-sizing:border-box}
 @media(max-width:640px){.src-row select{flex:0 0 84px;width:84px}}
+
+/* ---------- 연도 지우기 ---------- */
+.years-list{list-style:none;margin:6px 0 8px;padding:0}
+.years-list li{display:flex;align-items:center;gap:12px;min-height:50px;border-bottom:1px solid var(--rule)}
+.years-list b{font-family:"Poppins",sans-serif;font-size:16px;flex:0 0 auto}
+.years-list small{flex:1;min-width:0;font-size:12.5px;color:var(--muted)}
+.years-list .btn:disabled{opacity:.4;cursor:default}
+
+/* ---------- PLAN 가계부 연결 ---------- */
+.ledger-link{margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid var(--rule);background:#fff}
+.ledger-link.ok{border-color:#BFE5CF;background:#F3FBF6}
+.ll-msg{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.ll-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13.5px}
+.ll-head b{color:var(--done)}
+.ll-head span{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ll-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.ll-stats div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ll-stats span{font-size:11.5px;font-weight:700;color:var(--muted)}
+.ll-stats b{font-size:14px;font-variant-numeric:tabular-nums;word-break:keep-all}
+.ll-stats b.neg{color:var(--danger)}
+.ll-stats small{font-size:11px;color:var(--faint)}
+.ll-check{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13.5px;cursor:pointer}
+.ll-check input{width:18px;height:18px;accent-color:var(--cobalt)}
+#money-start:disabled{background:#F3F4F8;color:var(--muted)}
+@media(max-width:640px){.ll-stats{grid-template-columns:1fr 1fr}.ll-stats div:last-child{grid-column:1 / -1}}
