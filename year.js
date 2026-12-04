@@ -191,7 +191,7 @@ function ganttHtml() {
     for (const g of segs) {
       g.vs = g.s; g.ve = g.e;
       if (g.kind !== 'block' || narrow) continue;   // 휴대폰은 그냥 막대 안에서 말줄임
-      const tw = textPx(g.b.text + (g.b.cost ? ' ' + wonShort(g.b.cost) : '')), bar = (g.e - g.s) * mpx;
+      const tw = textPx(g.b.text), bar = (g.e - g.s) * mpx;
       if (tw + 12 <= bar) continue;
       const need = (tw + 8) / mpx;
       if (g.e + need <= 12) { g.out = 'r'; g.ve = g.e + need; } else { g.out = 'l'; g.vs = Math.max(0, g.s - need); }
@@ -214,10 +214,10 @@ function ganttHtml() {
       const st = place(g);
       if (g.kind === 'block') {
         const b = g.b;
-        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}${b.cost ? ' ' + won(b.cost) : ''}, 편집"><span>${esc(b.text)}${b.cost ? ` <small class="g-cost">${wonShort(b.cost)}</small>` : ''}</span></button>`;
+        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}${b.cost ? ' ' + won(b.cost) : ''}, 편집"><span>${esc(b.text)}</span></button>`;
       }
       const span = g.m1 === g.m2 ? `${g.m1}월` : `${g.m1}~${g.m2}월`;
-      return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.cost ? ' ' + won(g.cost) : ''}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}${g.cost ? ` <small class="g-cost">${wonShort(g.cost)}</small>` : ''}</span></button>`;
+      return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.cost ? ' ' + won(g.cost) : ''}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}</span></button>`;
     }).join('');
     const memos = data.plans[y]?.memos || {};
     const hasMemo = MONTHS.some((m) => memos[m]);
