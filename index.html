@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=31">
+  <link rel="stylesheet" href="year.css?v=32">
 </head>
 <body>
   <div class="container">
@@ -281,6 +281,8 @@
         <input type="text" id="block-text" class="pw-input" maxlength="60" placeholder="예: 기말고사 준비, 제주 여행, 방학" required>
         <label class="memo-label" for="block-cost">필요한 금액 <small>선택</small></label>
         <input type="text" id="block-cost" class="pw-input" inputmode="numeric" placeholder="예: 500,000">
+        <label class="memo-label" for="block-memo">메모 <small>선택</small></label>
+        <textarea id="block-memo" class="block-memo" rows="3" maxlength="2000" placeholder="준비물, 장소, 해야 할 것 등"></textarea>
         <div class="block-dates">
           <label><span class="memo-label">시작</span><input type="date" id="block-from" class="pw-input" required></label>
           <span class="block-dash">~</span>
@@ -423,6 +425,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=cal1"></script>
+  <script src="year.js?v=bmemo1"></script>
 </body>
 </html>

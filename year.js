@@ -59,7 +59,7 @@ function validate(raw) {
   }));
   const DRE = /^\d{4}-\d{2}-\d{2}$/;
   const blocks = (Array.isArray(raw.blocks) ? raw.blocks : []).filter((b) => b && typeof b.text === 'string' && DRE.test(b.from) && DRE.test(b.to)).slice(0, 500)
-    .map((b) => ({ id: typeof b.id === 'string' ? b.id : uid(), text: b.text.slice(0, 60), from: b.from <= b.to ? b.from : b.to, to: b.from <= b.to ? b.to : b.from, color: BLOCK_COLORS.includes(b.color) ? b.color : BLOCK_COLORS[0], ...(okWon(b.cost) ? { cost: b.cost } : {}) }));
+    .map((b) => ({ id: typeof b.id === 'string' ? b.id : uid(), text: b.text.slice(0, 60), from: b.from <= b.to ? b.from : b.to, to: b.from <= b.to ? b.to : b.from, color: BLOCK_COLORS.includes(b.color) ? b.color : BLOCK_COLORS[0], ...(okWon(b.cost) ? { cost: b.cost } : {}), ...(typeof b.memo === 'string' && b.memo.trim() ? { memo: b.memo.slice(0, 2000) } : {}) }));
   // 돈 계획: 지금 모아둔 돈 + 모으는 방법들
   const MRE = /^\d{4}-\d{2}$/, rm = raw.money && typeof raw.money === 'object' ? raw.money : {};
   const money = {
@@ -214,7 +214,7 @@ function ganttHtml() {
       const st = place(g);
       if (g.kind === 'block') {
         const b = g.b;
-        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}${b.cost ? ' ' + won(b.cost) : ''}, 편집"><span>${esc(b.text)}</span></button>`;
+        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}${b.memo ? '\n' + esc(b.memo) : ''}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}${b.memo ? ', 메모 있음' : ''}${b.cost ? ' ' + won(b.cost) : ''}, 편집"><span>${esc(b.text)}</span></button>`;
       }
       const span = g.m1 === g.m2 ? `${g.m1}월` : `${g.m1}~${g.m2}월`;
       return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.cost ? ' ' + won(g.cost) : ''}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}</span></button>`;
@@ -547,7 +547,7 @@ function timelineHtml(y, m) {
   return `<div class="timeline" data-y="${y}" data-m="${m}">
     <div class="tl-head"><span class="memo-label">기간 블록</span><button type="button" class="tl-add" data-add-block data-y="${y}" data-m="${m}">＋ 기간 블록</button></div>
     ${lanes.length ? `<div class="tl-track">${bars}${isNow ? `<i class="tl-today" style="left:${((today.getDate() - 0.5) / last) * 100}%" title="오늘"></i>` : ''}</div><div class="tl-ticks" aria-hidden="true">${ticks}</div>
-    <ul class="tl-list">${blocksIn(y, m).map((b) => `<li><button type="button" data-bid="${esc(b.id)}"><i style="background:${b.color}"></i><b>${esc(b.text)}</b><span>${rangeLabel(b)} · ${daysBetween(b.from, b.to)}일</span></button></li>`).join('')}</ul>`
+    <ul class="tl-list">${blocksIn(y, m).map((b) => `<li><button type="button" data-bid="${esc(b.id)}"><i style="background:${b.color}"></i><b>${esc(b.text)}</b><span>${rangeLabel(b)} · ${daysBetween(b.from, b.to)}일</span>${b.memo ? `<em class="tl-memo">✎ ${esc(b.memo)}</em>` : ''}</button></li>`).join('')}</ul>`
     : `<p class="tl-empty">날짜 구간으로 나눠 계획하려면 ＋ 기간 블록을 누르세요.</p>`}
   </div>`;
 }
@@ -572,6 +572,7 @@ function openBlock(opts) {
   $('block-title').textContent = b ? '기간 블록 고치기' : '기간 블록 추가';
   $('block-text').value = b ? b.text : '';
   $('block-cost').value = b ? wonInput(b.cost) : '';
+  $('block-memo').value = b?.memo || '';
   $('block-from').value = b ? b.from : opts.from || dkey(opts.y, opts.m, 1);
   $('block-to').value = b ? b.to : opts.to || dkey(opts.y, opts.m, dim(opts.y, opts.m));
   blockColor = b ? b.color : opts.color || BLOCK_COLORS[(data.blocks.length) % BLOCK_COLORS.length];
@@ -596,9 +597,11 @@ function saveBlock() {
   data.blocks ||= [];
   let b = blockEdit.id && data.blocks.find((x) => x.id === blockEdit.id);
   const cost = parseWon($('block-cost').value);
+  const memo = $('block-memo').value.trim().slice(0, 2000);
   if (b) Object.assign(b, { text, from, to, color: blockColor });
   else { b = { id: uid(), text, from, to, color: blockColor }; data.blocks.push(b); }
   if (cost) b.cost = cost; else delete b.cost;
+  if (memo) b.memo = memo; else delete b.memo;
   // 블록이 있는 연도가 표에 없으면 추가
   for (const yy of [dparse(from).getFullYear(), dparse(to).getFullYear()]) if (!data.years.includes(yy)) { data.years.push(yy); data.years.sort((a, c) => a - c); }
   commit(); renderAll(); renderCell();
