@@ -1069,3 +1069,38 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
   .agenda-list li button{grid-template-columns:96px 50px minmax(0,1fr)}
   .agenda-list .ag-kind{grid-column:3}.agenda-list .ag-name{grid-column:1 / -1;font-size:13px;color:var(--muted)}
 }
+
+/* 접힌 시험 카드: 한 줄 */
+.exam-list{gap:8px}
+.exam.mini{display:flex;flex-direction:row;align-items:center;gap:10px;padding:10px 14px;border-radius:12px}
+.mini-chk{flex:0 0 auto;width:17px;height:17px;accent-color:#8C93A3}
+.mini-name{flex:0 1 auto;min-width:0;font-size:15.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exam.mini .ex-cat{margin-left:0;vertical-align:0}
+.mini-next{flex:1 1 auto;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-tag{flex:0 0 auto;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#F3F4F8;color:var(--muted);white-space:nowrap}
+.mini-tag.open{background:#E9F7EF;color:var(--done)}
+.mini-tag.warn{background:#FFF4E5;color:#8A5300}
+.exam.mini .ex-d{margin-left:0;flex:0 0 auto}
+.mini-btns{flex:0 0 auto;display:flex;gap:4px}
+.mini-btns .btn{min-height:30px;padding:0 10px}
+.exam.mini.done{opacity:.75}
+.exam.mini.done .mini-name{text-decoration:line-through;color:#9AA0AE}
+@media(max-width:640px){
+  .exam.mini{flex-wrap:wrap;row-gap:4px;padding:10px 12px}
+  .mini-name{flex:1 1 auto}
+  .mini-next{flex:1 1 100%;order:5;padding-left:27px}
+  .mini-tag{order:6}
+  .mini-btns{order:4}
+}
+@media(max-width:640px){
+  .exam.mini{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;column-gap:8px}
+  .exam.mini .mini-chk{grid-column:1;grid-row:1}
+  .exam.mini .mini-name{grid-column:2;grid-row:1}
+  .exam.mini .ex-cat{display:none}
+  .exam.mini .ex-d{grid-column:3;grid-row:1}
+  .exam.mini .mini-btns{grid-column:4;grid-row:1}
+  .exam.mini .mini-next{grid-column:2 / -1;grid-row:2;padding-left:0}
+  .exam.mini .mini-tag{grid-row:3;justify-self:start}
+  .exam.mini .mini-tag:not(.warn){grid-column:2}
+  .exam.mini .mini-tag.warn{grid-column:2;margin-left:72px}
+}

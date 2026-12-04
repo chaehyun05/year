@@ -1248,6 +1248,19 @@ function examCard(x) {
   const regSoon = !x.done && !regOpen && x.sessions.filter((v) => v.regFrom && v.regFrom > today).sort((a, b) => a.regFrom.localeCompare(b.regFrom))[0];
   const clash = x.done ? [] : ses.filter((v) => sesEnd(v) >= today).map((v) => [v, sesClashes(x.id, v, data.exams)]).filter(([, c]) => c.length);
   const open = exOpen.has(x.id);
+  if (!open) {
+    // 접힌 카드: 한 줄로 짧게
+    const dd = !x.done && nx ? (nx.date <= today ? '시험 기간' : dLabel(nx.date)) : '';
+    return `<article class="exam mini${x.done ? ' done' : ''}" draggable="true" data-exam="${esc(x.id)}" title="두 번 누르면 일정이 펼쳐져요">
+      <input type="checkbox" class="mini-chk" data-ex-done ${x.done ? 'checked' : ''} aria-label="${esc(x.name)} 친 시험" title="친 시험이면 체크">
+      <b class="mini-name">${esc(x.name)}</b>${x.cat && !exTab ? `<span class="ex-cat">${esc(x.cat)}</span>` : ''}
+      <span class="mini-next">${nx ? `${esc(nx.label || '')} ${sesRange(nx)}` : '<span class="na">일정 없음</span>'}</span>
+      ${regOpen ? '<em class="mini-tag open">접수 중</em>' : regSoon ? `<em class="mini-tag">접수 ${md(regSoon.regFrom)}~</em>` : ''}
+      ${clash.length ? `<em class="mini-tag warn" title="다른 시험과 날짜가 겹치는 회차 ${clash.length}개">⚠ 겹침 ${clash.length}</em>` : ''}
+      ${dd ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${dd}</b>` : ''}
+      <span class="mini-btns"><button type="button" class="btn small" data-ex-toggle aria-expanded="false" aria-label="${esc(x.name)} 일정 보기">▾</button><button type="button" class="btn small" data-ex-open>고치기</button></span>
+    </article>`;
+  }
   return `<article class="exam${x.done ? ' done' : ''}${open ? ' open' : ''}" draggable="true" data-exam="${esc(x.id)}" title="${open ? '' : '두 번 누르면 일정이 펼쳐져요'}">
     <div class="ex-top">
       <label class="ex-done" title="친 시험이면 체크"><input type="checkbox" data-ex-done ${x.done ? 'checked' : ''} aria-label="${esc(x.name)} 친 시험"><span>${x.done ? '친 시험' : '준비 중'}</span></label>
