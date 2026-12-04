@@ -1351,6 +1351,87 @@ $('room-ren-form').addEventListener('submit', async (e) => {
 $('undo-btn').addEventListener('click', () => undo());
 $('redo-btn').addEventListener('click', () => redo());
 
+/* ---------------- 위쪽 '계획 추가' 상자 (PLAN의 할 일 추가처럼) ---------------- */
+let qaColor = BLOCK_COLORS[0];
+const qaMode = () => document.querySelector('input[name="qa-mode"]:checked').value;
+function qaRenderColors() {
+  $('qa-colors').innerHTML = BLOCK_COLORS.map((c) => `<button type="button" class="swatch${c === qaColor ? ' on' : ''}" data-qa-color="${c}" style="background:${c}" aria-label="색 ${c}" aria-pressed="${c === qaColor}"></button>`).join('');
+}
+function qaMonths() {
+  const f = $('qa-mfrom').value, t = $('qa-mto').value || f;
+  if (!/^\d{4}-\d{2}$/.test(f)) return null;
+  const a = strMk(f), b = strMk(t);
+  return b < a ? { err: '끝 달이 시작 달보다 빨라요.' } : { a, b, n: b - a + 1 };
+}
+function qaPreview() {
+  const text = $('qa-text').value.trim(), cost = parseWon($('qa-cost').value);
+  let msg = '';
+  if (qaMode() === 'month') {
+    const r = qaMonths();
+    if (r?.err) msg = '⚠ ' + r.err;
+    else if (r) { const ya = Math.floor(r.a / 12), yb = Math.floor(r.b / 12);
+      const span = r.n === 1 ? `${ya}년 ${(r.a % 12) + 1}월` : `${ya}년 ${(r.a % 12) + 1}월 ~ ${yb !== ya ? yb + '년 ' : ''}${(r.b % 12) + 1}월 (${r.n}개월)`;
+      msg = r.n > 60 ? '⚠ 한 번에 60개월까지 넣을 수 있어요.' : `${span}${text ? `에 "${text}"` : ''}${cost ? ` · ${won(cost)}` : ''}`; }
+  } else {
+    const f = $('qa-dfrom').value, t = $('qa-dto').value;
+    if (f && t) msg = t < f ? '⚠ 끝나는 날이 시작보다 빨라요.' : `${shortD(f)} ~ ${shortD(t)} (${dayDiff(f, t) + 1}일)${text ? ` · "${text}"` : ''}${cost ? ` · ${won(cost)}` : ''}`;
+  }
+  $('qa-preview').textContent = msg;
+}
+function ensureYears(y1, y2) {
+  for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) if (!data.years.includes(y)) data.years.push(y);
+  data.years.sort((a, b) => a - b);
+  // 사이에 빈 해가 생기지 않게 채움
+  for (let y = data.years[0]; y < data.years[data.years.length - 1]; y++) if (!data.years.includes(y)) data.years.push(y);
+  data.years.sort((a, b) => a - b);
+}
+function qaReset() {
+  $('qa-mfrom').value = mkStr(NOW_MK); $('qa-mto').value = '';
+  const t = todayKey(); $('qa-dfrom').value = t; $('qa-dto').value = '';
+  qaRenderColors(); qaPreview();
+}
+document.querySelectorAll('input[name="qa-mode"]').forEach((r) => r.addEventListener('change', () => {
+  const m = qaMode(); $('qa-month-row').hidden = m !== 'month'; $('qa-block-row').hidden = m !== 'block'; qaPreview();
+}));
+['qa-text', 'qa-mfrom', 'qa-mto', 'qa-dfrom', 'qa-dto', 'qa-cost'].forEach((id) => { $(id).addEventListener('input', qaPreview); $(id).addEventListener('change', qaPreview); });
+$('qa-colors').addEventListener('click', (e) => { const b = e.target.closest('[data-qa-color]'); if (!b) return; qaColor = b.dataset.qaColor; qaRenderColors(); });
+document.querySelectorAll('[data-qa]').forEach((b) => b.addEventListener('click', () => {
+  const q = b.dataset.qa, y = THIS_YEAR;
+  let a = NOW_MK, z = NOW_MK;
+  if (q === '3') z = NOW_MK + 2; else if (q === '6') z = NOW_MK + 5;
+  else if (q === 'rest') z = mkOf(y, 12);
+  else if (q === 'next') { a = mkOf(y + 1, 1); z = mkOf(y + 1, 12); }
+  $('qa-mfrom').value = mkStr(a); $('qa-mto').value = mkStr(z); qaPreview(); $('qa-text').focus();
+}));
+$('qa-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('qa-text').value.trim().slice(0, 200), cost = parseWon($('qa-cost').value);
+  if (!text) { toast('계획 이름을 적어 주세요'); return $('qa-text').focus(); }
+  if (qaMode() === 'month') {
+    const r = qaMonths();
+    if (!r) { toast('시작 달을 골라 주세요'); return $('qa-mfrom').focus(); }
+    if (r.err) { toast(r.err); return $('qa-mto').focus(); }
+    if (r.n > 60) { toast('한 번에 60개월까지 넣을 수 있어요'); return; }
+    ensureYears(Math.floor(r.a / 12), Math.floor(r.b / 12));
+    const g = uid();
+    for (let k = r.a; k <= r.b; k++) items(Math.floor(k / 12), (k % 12) + 1).push({ id: uid(), text, done: false, ...(r.n > 1 ? { g } : {}), ...(cost ? { cost } : {}) });
+    commit(); renderAll();
+    toast(`"${text}"을(를) ${r.n}개월에 넣었어요`, '되돌리기', () => undo());
+  } else {
+    const f = $('qa-dfrom').value, t = $('qa-dto').value || f;
+    if (!f) { toast('시작 날짜를 골라 주세요'); return $('qa-dfrom').focus(); }
+    if (t < f) { toast('끝나는 날이 시작보다 빨라요'); return $('qa-dto').focus(); }
+    ensureYears(Number(f.slice(0, 4)), Number(t.slice(0, 4)));
+    data.blocks.push({ id: uid(), text: text.slice(0, 60), from: f, to: t, color: qaColor, ...(cost ? { cost } : {}) });
+    commit(); renderAll();
+    toast(`"${text}" 기간 블록을 넣었어요`, '되돌리기', () => undo());
+  }
+  $('qa-text').value = ''; $('qa-cost').value = ''; qaPreview(); $('qa-text').focus();
+});
+// 휴대폰에서는 처음에 접어 둠
+if (window.innerWidth <= 640) $('quick-add').open = false;
+setTimeout(qaReset, 0);
+
 /* ---------------- 이벤트 ---------------- */
 $('room-form').addEventListener('submit', (e) => { e.preventDefault(); cloud.open($('room-name').value); });
 $('tab-all').addEventListener('click', () => { history.pushState(null, '', '#all'); show('all'); });

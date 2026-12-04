@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=22">
+  <link rel="stylesheet" href="year.css?v=23">
 </head>
 <body>
   <div class="container">
@@ -57,6 +57,43 @@
 
       <!-- 1. 연도별 한눈에 -->
       <section class="card" id="view-all" role="tabpanel" aria-labelledby="tab-all">
+        <details class="quick-add" id="quick-add" open>
+          <summary><span class="qa-plus" aria-hidden="true">＋</span> 계획 추가 <small>여러 달에 걸친 계획이나 날짜 기간을 한 번에 넣어요</small></summary>
+          <form id="qa-form" autocomplete="off">
+            <div class="qa-row">
+              <label class="qa-field qa-text"><span>계획</span><input type="text" id="qa-text" maxlength="200" placeholder="예: 토익 공부, 유럽 여행, 포트폴리오"></label>
+              <div class="qa-field"><span>종류</span>
+                <div class="qa-mode" role="radiogroup" aria-label="종류">
+                  <label><input type="radio" name="qa-mode" value="month" checked> 달마다 계획</label>
+                  <label><input type="radio" name="qa-mode" value="block"> 날짜 기간 블록</label>
+                </div>
+              </div>
+            </div>
+            <div class="qa-row" id="qa-month-row">
+              <label class="qa-field"><span>시작 달</span><input type="month" id="qa-mfrom"></label>
+              <span class="qa-dash">~</span>
+              <label class="qa-field"><span>끝 달</span><input type="month" id="qa-mto"></label>
+              <div class="qa-quick" role="group" aria-label="빠른 기간">
+                <button type="button" class="chip-btn" data-qa="1">이번 달</button>
+                <button type="button" class="chip-btn" data-qa="3">3개월</button>
+                <button type="button" class="chip-btn" data-qa="6">6개월</button>
+                <button type="button" class="chip-btn" data-qa="rest">올해 남은 달</button>
+                <button type="button" class="chip-btn" data-qa="next">내년 1년</button>
+              </div>
+            </div>
+            <div class="qa-row" id="qa-block-row" hidden>
+              <label class="qa-field"><span>시작</span><input type="date" id="qa-dfrom"></label>
+              <span class="qa-dash">~</span>
+              <label class="qa-field"><span>끝</span><input type="date" id="qa-dto"></label>
+              <div class="qa-field"><span>색</span><div class="block-colors qa-colors" id="qa-colors" role="group" aria-label="색"></div></div>
+            </div>
+            <div class="qa-row qa-bottom">
+              <label class="qa-field qa-cost"><span>금액 <small>선택</small></span><input type="text" id="qa-cost" class="won-in" inputmode="numeric" placeholder="0"></label>
+              <p class="qa-preview" id="qa-preview" aria-live="polite"></p>
+              <button type="submit" class="btn primary qa-submit">추가</button>
+            </div>
+          </form>
+        </details>
         <div class="table-header">
           <h2>연도별 계획</h2>
           <div class="actions">
@@ -385,6 +422,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=undo1"></script>
+  <script src="year.js?v=qa1"></script>
 </body>
 </html>
