@@ -914,3 +914,16 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .ex-facts .sh{font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--cobalt-soft);color:var(--cobalt)}
 .ex-facts .sh.late{background:#FDECEE;color:var(--danger)}
 @media(max-width:640px){.savg-row input{flex:1 1 100%;font-size:16px}}
+
+/* 시험 카드: 접힌 요약 / 두 번 눌러 펼치기 */
+.exam{cursor:default;user-select:none;-webkit-user-select:none}
+.exam.open{user-select:text;-webkit-user-select:text}
+.exam .ex-name{margin:0;cursor:default}
+.exam .ex-name:hover{color:var(--ink)}
+.ex-next{margin:0;font-size:13.5px;color:var(--muted)}
+.ex-next b{color:var(--ink);margin-left:4px}
+.ex-clash.short{margin:0;padding:6px 10px;font-weight:700}
+.ex-more{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.ex-memo{margin:0;padding:10px 12px;border-radius:10px;background:#F7F8FC;font-size:13px;line-height:1.55;white-space:pre-wrap}
+.ex-btns{display:flex;gap:6px;justify-content:flex-end}
+.exam:not(.open):hover{border-color:#C9D2F2}
