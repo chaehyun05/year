@@ -15,8 +15,20 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 /* ---------------- 데이터 ---------------- */
 const BLOCK_COLORS = ['#2340E8', '#F06A2C', '#10A37F', '#E5487D', '#7A4FE0', '#E0A800', '#0EA5C6', '#6B7280'];
 function blank() {
-  return { kind: 'myyear', version: 1, years: [0,1,2,3,4].map((i) => THIS_YEAR + i), plans: {}, todos: [], mandals: [], blocks: [] };
+  return { kind: 'myyear', version: 1, years: [0,1,2,3,4].map((i) => THIS_YEAR + i), plans: {}, todos: [], mandals: [], blocks: [], money: { start: 0, sources: [] } };
 }
+/* 금액 */
+const okWon = (n) => Number.isInteger(n) && n > 0 && n <= 1e12;
+const parseWon = (v) => { const n = parseInt(String(v).replace(/[^\d]/g, ''), 10); return okWon(n) ? n : 0; };
+const won = (n) => `${(n < 0 ? '−' : '')}${Math.abs(n).toLocaleString('ko-KR')}원`;
+function wonShort(n) {
+  const a = Math.abs(n), sg = n < 0 ? '−' : '';
+  const r = (x) => String(Math.round(x * 10) / 10);
+  if (a >= 1e8) return sg + r(a / 1e8) + '억';
+  if (a >= 1e4) return sg + r(a / 1e4) + '만';
+  return sg + a.toLocaleString('ko-KR') + '원';
+}
+const wonInput = (n) => (n ? n.toLocaleString('ko-KR') : '');
 function validate(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const years = Array.isArray(raw.years) ? [...new Set(raw.years.filter((y) => Number.isInteger(y) && y >= 1900 && y <= 2200))].sort((a, b) => a - b) : [];
@@ -28,7 +40,7 @@ function validate(raw) {
     for (const m of MONTHS) {
       const list = Array.isArray(p.months?.[m]) ? p.months[m] : [];
       const items = list.filter((it) => it && typeof it.text === 'string').slice(0, 200)
-        .map((it) => ({ id: typeof it.id === 'string' ? it.id : uid(), text: it.text.slice(0, 200), done: !!it.done, ...(typeof it.g === 'string' ? { g: it.g } : {}) }));
+        .map((it) => ({ id: typeof it.id === 'string' ? it.id : uid(), text: it.text.slice(0, 200), done: !!it.done, ...(typeof it.g === 'string' ? { g: it.g } : {}), ...(okWon(it.cost) ? { cost: it.cost } : {}) }));
       if (items.length) out.months[m] = items;
       const memo = p.memos?.[m];
       if (typeof memo === 'string' && memo) out.memos[m] = memo.slice(0, 2000);
@@ -44,8 +56,15 @@ function validate(raw) {
   }));
   const DRE = /^\d{4}-\d{2}-\d{2}$/;
   const blocks = (Array.isArray(raw.blocks) ? raw.blocks : []).filter((b) => b && typeof b.text === 'string' && DRE.test(b.from) && DRE.test(b.to)).slice(0, 500)
-    .map((b) => ({ id: typeof b.id === 'string' ? b.id : uid(), text: b.text.slice(0, 60), from: b.from <= b.to ? b.from : b.to, to: b.from <= b.to ? b.to : b.from, color: BLOCK_COLORS.includes(b.color) ? b.color : BLOCK_COLORS[0] }));
-  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks };
+    .map((b) => ({ id: typeof b.id === 'string' ? b.id : uid(), text: b.text.slice(0, 60), from: b.from <= b.to ? b.from : b.to, to: b.from <= b.to ? b.to : b.from, color: BLOCK_COLORS.includes(b.color) ? b.color : BLOCK_COLORS[0], ...(okWon(b.cost) ? { cost: b.cost } : {}) }));
+  // 돈 계획: 지금 모아둔 돈 + 모으는 방법들
+  const MRE = /^\d{4}-\d{2}$/, rm = raw.money && typeof raw.money === 'object' ? raw.money : {};
+  const money = {
+    start: okWon(rm.start) ? rm.start : 0,
+    sources: (Array.isArray(rm.sources) ? rm.sources : []).filter((x) => x && typeof x.name === 'string' && okWon(x.amount) && MRE.test(x.from)).slice(0, 100)
+      .map((x) => ({ id: typeof x.id === 'string' ? x.id : uid(), name: x.name.slice(0, 60), kind: x.kind === 'once' ? 'once' : 'monthly', amount: x.amount, from: x.from, to: x.kind !== 'once' && MRE.test(x.to) && x.to >= x.from ? x.to : '' })),
+  };
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money };
   if (raw.__inner) return out;
   // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
   const vers = [];
@@ -95,7 +114,7 @@ function monthRuns(y) {
       if (ms[m] && m1 === null) m1 = m;
       if (!ms[m] && m1 !== null) {
         const its = []; for (let k = m1; k < m; k++) its.push(...ms[k]);
-        runs.push({ kind: 'plan', text, m1, m2: m - 1, s: m1 - 1, e: m - 1, done: its.every((it) => it.done) });
+        runs.push({ kind: 'plan', text, m1, m2: m - 1, s: m1 - 1, e: m - 1, done: its.every((it) => it.done), cost: Math.max(0, ...its.map((it) => it.cost || 0)) });
         m1 = null;
       }
     }
@@ -133,7 +152,7 @@ function ganttHtml() {
     for (const g of segs) {
       g.vs = g.s; g.ve = g.e;
       if (g.kind !== 'block' || narrow) continue;   // 휴대폰은 그냥 막대 안에서 말줄임
-      const tw = textPx(g.b.text), bar = (g.e - g.s) * mpx;
+      const tw = textPx(g.b.text + (g.b.cost ? ' ' + wonShort(g.b.cost) : '')), bar = (g.e - g.s) * mpx;
       if (tw + 12 <= bar) continue;
       const need = (tw + 8) / mpx;
       if (g.e + need <= 12) { g.out = 'r'; g.ve = g.e + need; } else { g.out = 'l'; g.vs = Math.max(0, g.s - need); }
@@ -156,10 +175,10 @@ function ganttHtml() {
       const st = place(g);
       if (g.kind === 'block') {
         const b = g.b;
-        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}, 편집"><span>${esc(b.text)}</span></button>`;
+        return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}${b.cost ? ' ' + won(b.cost) : ''}, 편집"><span>${esc(b.text)}${b.cost ? ` <small class="g-cost">${wonShort(b.cost)}</small>` : ''}</span></button>`;
       }
       const span = g.m1 === g.m2 ? `${g.m1}월` : `${g.m1}~${g.m2}월`;
-      return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}</span></button>`;
+      return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.cost ? ' ' + won(g.cost) : ''}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}${g.cost ? ` <small class="g-cost">${wonShort(g.cost)}</small>` : ''}</span></button>`;
     }).join('');
     const memos = data.plans[y]?.memos || {};
     const hasMemo = MONTHS.some((m) => memos[m]);
@@ -275,6 +294,7 @@ function itemHtml(it, y, m) {
   return `<li class="item${it.done ? ' done' : ''}" data-id="${esc(it.id)}" data-y="${y}" data-m="${m}">
     <input type="checkbox" ${it.done ? 'checked' : ''} aria-label="${esc(it.text)} 완료">
     <input type="text" class="txt" value="${esc(it.text)}" maxlength="200" aria-label="계획 내용">
+    <input type="text" class="cost" inputmode="numeric" value="${wonInput(it.cost)}" placeholder="₩ 금액" aria-label="${esc(it.text)} 필요한 금액(원)">
     <button type="button" class="del" aria-label="${esc(it.text)} 삭제">×</button></li>`;
 }
 function renderYear() {
@@ -297,7 +317,7 @@ function renderYear() {
       <div class="month-head"><b>${m}</b><span>월</span>${list.length ? `<small>${done}/${list.length}</small>` : ''}</div>
       ${timelineHtml(y, m)}
       <ul class="items">${doneLast(list).map((it) => itemHtml(it, y, m)).join('')}</ul>
-      <form class="item-add" data-y="${y}" data-m="${m}"><input type="text" maxlength="200" placeholder="계획 추가" aria-label="${m}월 계획 추가"><button class="btn" type="submit">추가</button></form>
+      <form class="item-add" data-y="${y}" data-m="${m}"><input type="text" maxlength="200" placeholder="계획 추가" aria-label="${m}월 계획 추가"><input type="text" class="cost-in" inputmode="numeric" placeholder="₩ 금액" aria-label="${m}월 계획 금액(선택)"><button class="btn" type="submit">추가</button></form>
       <textarea data-memo-y="${y}" data-memo-m="${m}" rows="2" placeholder="메모" aria-label="${m}월 메모">${esc(p?.memos[m] || '')}</textarea>
     </section>`;
   }).join('');
@@ -339,6 +359,7 @@ function bindItems(root, rerender) {
     if (!li) return;
     const { list, idx } = findItem(li);
     if (idx < 0) return;
+    if (e.target.classList.contains('cost')) { setCost(list[idx], Number(li.dataset.y), parseWon(e.target.value)); commit(); rerender(); return; }
     if (e.target.type === 'checkbox') { list[idx].done = e.target.checked; li.classList.toggle('done', e.target.checked); commit(); rerender(); }
     else if (e.target.classList.contains('txt')) {
       const v = e.target.value.trim();
@@ -352,7 +373,7 @@ function bindItems(root, rerender) {
     if (idx >= 0 && e.target.value.trim()) { list[idx].text = e.target.value.trim(); commit(); }
   });
   root.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.classList.contains('txt')) { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Enter' && (e.target.classList.contains('txt') || e.target.classList.contains('cost'))) { e.preventDefault(); e.target.blur(); }
   });
   root.addEventListener('click', (e) => {
     const del = e.target.closest('.del');
@@ -374,6 +395,17 @@ function allItems() {
 function siblingsOf(it) {
   const all = allItems();
   return it.g ? all.filter((x) => x.it.g === it.g) : all.filter((x) => x.it.text === it.text);
+}
+/* 금액은 '한 계획'에 한 번: 여러 달에 같이 넣은 묶음, 아니면 같은 해의 같은 이름 계획끼리 공유 (돈 계획에서 한 번만 셈) */
+const costKey = (it, y) => (it.g ? 'g:' + it.g : `t:${y}:${it.text.trim()}`);
+function setCost(it, y, cost) {
+  const k = costKey(it, y);
+  for (const x of allItems()) if (costKey(x.it, x.y) === k) { if (cost) x.it.cost = cost; else delete x.it.cost; }
+}
+function groupCost(it, y) {
+  const k = costKey(it, y); let c = 0;
+  for (const x of allItems()) if (costKey(x.it, x.y) === k && x.it.cost > c) c = x.it.cost;
+  return c;
 }
 // "2026년 1~4월, 6월 · 2027년 3월" 처럼 칸 목록을 짧게
 function cellsText(cells) {
@@ -484,6 +516,7 @@ function openBlock(opts) {
   blockEdit = { id: b ? b.id : null, back: document.activeElement };
   $('block-title').textContent = b ? '기간 블록 고치기' : '기간 블록 추가';
   $('block-text').value = b ? b.text : '';
+  $('block-cost').value = b ? wonInput(b.cost) : '';
   $('block-from').value = b ? b.from : opts.from || dkey(opts.y, opts.m, 1);
   $('block-to').value = b ? b.to : opts.to || dkey(opts.y, opts.m, dim(opts.y, opts.m));
   blockColor = b ? b.color : opts.color || BLOCK_COLORS[(data.blocks.length) % BLOCK_COLORS.length];
@@ -507,8 +540,10 @@ function saveBlock() {
   if (daysBetween(from, to) > 366) { $('block-error').textContent = '한 블록은 1년(366일)까지예요.'; return null; }
   data.blocks ||= [];
   let b = blockEdit.id && data.blocks.find((x) => x.id === blockEdit.id);
+  const cost = parseWon($('block-cost').value);
   if (b) Object.assign(b, { text, from, to, color: blockColor });
   else { b = { id: uid(), text, from, to, color: blockColor }; data.blocks.push(b); }
+  if (cost) b.cost = cost; else delete b.cost;
   // 블록이 있는 연도가 표에 없으면 추가
   for (const yy of [dparse(from).getFullYear(), dparse(to).getFullYear()]) if (!data.years.includes(yy)) { data.years.push(yy); data.years.sort((a, c) => a - c); }
   commit(); renderAll(); renderCell();
@@ -549,7 +584,7 @@ document.addEventListener('click', (e) => {
 });
 
 /* ---------------- 화면 전환 ---------------- */
-const VIEWS = ['all', 'year', 'todo', 'mandal'];
+const VIEWS = ['all', 'year', 'money', 'todo', 'mandal'];
 let curView = 'all';
 function show(view, year) {
   if (!VIEWS.includes(view)) view = 'all';
@@ -566,7 +601,7 @@ function route() {
   const m = /^#y(\d{4})$/.exec(location.hash);
   if (m) show('year', Number(m[1])); else show(location.hash.slice(1) || 'all');
 }
-function renderAll() { renderOverview(); if (curView === 'year') renderYear(); if (curView === 'todo') renderTodos(); if (curView === 'mandal') renderMandals(); }
+function renderAll() { renderOverview(); if (curView === 'year') renderYear(); if (curView === 'money') renderMoney(); if (curView === 'todo') renderTodos(); if (curView === 'mandal') renderMandals(); }
 function goYear(y) { history.pushState(null, '', '#y' + y); show('year', y); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
 /* ---------------- 저장 (이 기기 + 클라우드) ---------------- */
@@ -799,11 +834,129 @@ $('room-dup-form').addEventListener('submit', async (e) => {
   finally { $('room-dup-submit').disabled = false; }
 });
 
+/* ---------------- 돈 계획: 필요한 돈과 모으는 방법 ---------------- */
+const NOW_MK = THIS_YEAR * 12 + THIS_MONTH - 1;
+const mkOf = (y, m) => y * 12 + m - 1;
+const mkStr = (k) => `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+const mkLabel = (k) => `${Math.floor(k / 12)}.${(k % 12) + 1}`;
+const strMk = (s) => { const [y, m] = s.split('-').map(Number); return mkOf(y, m); };
+function needs() {
+  const map = new Map();
+  for (const y of data.years) for (const m of MONTHS) for (const it of data.plans[y]?.months[m] || []) {
+    const k = costKey(it, y);
+    let n = map.get(k);
+    if (!n) map.set(k, n = { key: k, text: it.text.trim(), y, m, mk: mkOf(y, m), cost: 0, done: true, cells: 0 });
+    n.cost = Math.max(n.cost, it.cost || 0); n.done = n.done && it.done; n.cells++;
+  }
+  const out = [...map.values()].filter((n) => n.cost > 0);
+  for (const b of data.blocks || []) if (b.cost) {
+    const d = dparse(b.from);
+    out.push({ key: 'b:' + b.id, bid: b.id, text: b.text, y: d.getFullYear(), m: d.getMonth() + 1, mk: mkOf(d.getFullYear(), d.getMonth() + 1), cost: b.cost, done: false, block: true });
+  }
+  for (const n of out) n.state = n.done ? 'done' : n.mk < NOW_MK ? 'past' : 'todo';
+  return out.sort((a, b) => a.mk - b.mk || a.text.localeCompare(b.text));
+}
+function incomeAt(k) {
+  let s = 0;
+  for (const x of data.money.sources) {
+    const f = strMk(x.from);
+    if (x.kind === 'once') { if (k === f) s += x.amount; }
+    else if (k >= f && (!x.to || k <= strMk(x.to))) s += x.amount;
+  }
+  return s;
+}
+function moneyFlow(ns) {
+  const todo = ns.filter((n) => n.state === 'todo');
+  let end = NOW_MK + 11;
+  for (const n of todo) end = Math.max(end, n.mk);
+  end = Math.min(end, NOW_MK + 119);
+  const rows = []; let cum = data.money.start, extra = 0;
+  for (let k = NOW_MK, i = 0; k <= end; k++, i++) {
+    const inc = incomeAt(k), outs = todo.filter((n) => n.mk === k), out = outs.reduce((a, n) => a + n.cost, 0);
+    cum += inc - out;
+    if (cum < 0) extra = Math.max(extra, -cum / (i + 1));
+    rows.push({ k, inc, out, outs, cum });
+  }
+  return { rows, extra: Math.ceil(extra / 1000) * 1000, todo };
+}
+function renderMoney() {
+  data.money ||= { start: 0, sources: [] };
+  const ns = needs(), { rows, extra, todo } = moneyFlow(ns);
+  const need = todo.reduce((a, n) => a + n.cost, 0);
+  const lastK = rows[rows.length - 1].k;
+  const gather = rows.reduce((a, r) => a + r.inc, 0);
+  const left = data.money.start + gather - need;
+  const low = rows.reduce((m, r) => (r.cum < m.cum ? r : m), rows[0]);
+  if (document.activeElement !== $('money-start')) $('money-start').value = wonInput(data.money.start);
+  $('money-sum').innerHTML = [
+    ['앞으로 필요한 돈', won(need), `${todo.length}개 계획`],
+    ['지금 모아둔 돈', won(data.money.start), '직접 입력'],
+    ['모을 예정', won(gather), `${mkLabel(NOW_MK)} ~ ${mkLabel(lastK)}`],
+    [left >= 0 ? '다 쓰고 남는 돈' : '모자라는 돈', won(Math.abs(left)), left >= 0 ? '여유 있어요' : '더 모아야 해요', left >= 0 ? 'ok' : 'bad'],
+  ].map(([l, v, sub, cls]) => `<div class="m-stat${cls ? ' ' + cls : ''}"><span>${l}</span><b>${v}</b><small>${sub}</small></div>`).join('');
+  let verdict;
+  if (!todo.length) verdict = '계획을 적을 때 금액을 넣으면 여기서 언제 얼마가 필요한지 모아 보여 줘요. (한눈에 보기의 칸 · 연도 상세 · 기간 블록 어디서든 넣을 수 있어요)';
+  else if (low.cum >= 0) verdict = `지금 계획대로 모으면 필요한 돈을 제때 다 낼 수 있어요. 가장 빠듯한 때는 ${mkLabel(low.k)}이고, 그때도 ${won(low.cum)}이 남아요.`;
+  else {
+    const first = rows.find((r) => r.cum < 0);
+    verdict = `${mkLabel(first.k)}에 ${won(-first.cum)}이 모자라요${first.outs.length ? ` (${first.outs.map((n) => n.text).join(', ')})` : ''}. 지금부터 매달 <b>${won(extra)}</b>씩 더 모으면 끝까지 모자라지 않아요.`;
+  }
+  $('money-verdict').innerHTML = verdict;
+  $('money-verdict').className = 'money-verdict' + (todo.length ? (low.cum >= 0 ? ' ok' : ' bad') : '');
+  // 필요한 돈 목록
+  const tag = { todo: '', past: '<em class="n-tag">지난 계획</em>', done: '<em class="n-tag">완료</em>' };
+  $('need-list').innerHTML = ns.map((n) => `<li class="need ${n.state}"><button type="button" class="need-btn" ${n.block ? `data-need-bid="${esc(n.bid)}"` : `data-need-y="${n.y}" data-need-m="${n.m}"`}>
+      <span class="n-when">${n.y}.${n.m}</span><span class="n-name">${n.block ? '<i class="n-blk" aria-hidden="true"></i>' : ''}${esc(n.text)}${tag[n.state]}</span><b class="n-cost">${won(n.cost)}</b></button></li>`).join('');
+  $('need-empty').hidden = ns.length > 0;
+  // 모으는 방법
+  const srcs = data.money.sources;
+  $('src-list').innerHTML = srcs.map((x) => `<li class="src"><div><b>${esc(x.name)}</b><small>${x.kind === 'once' ? `${mkLabel(strMk(x.from))} 한 번` : `매달 · ${mkLabel(strMk(x.from))} ~ ${x.to ? mkLabel(strMk(x.to)) : '계속'}`}</small></div><span class="src-amt">${x.kind === 'once' ? '' : '월 '}${won(x.amount)}</span><button type="button" class="del" data-src-del="${esc(x.id)}" aria-label="${esc(x.name)} 지우기">×</button></li>`).join('');
+  $('src-empty').hidden = srcs.length > 0;
+  // 달별 흐름
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.cum)));
+  $('money-flow').innerHTML = `<div class="flow-row flow-head"><span>달</span><span>들어옴</span><span>나감</span><span>모인 돈</span></div>` + rows.map((r) => `<div class="flow-row${r.cum < 0 ? ' neg' : ''}${r.out ? ' has-out' : ''}">
+      <span class="f-when">${mkLabel(r.k)}</span><span class="f-in">${r.inc ? '+' + wonShort(r.inc) : ''}</span><span class="f-out">${r.out ? '−' + wonShort(r.out) : ''}${r.outs.length ? `<small>${esc(r.outs.map((n) => n.text).join(', '))}</small>` : ''}</span>
+      <span class="f-cum"><i style="width:${Math.min(100, (Math.abs(r.cum) / max) * 100)}%"></i><b>${wonShort(r.cum)}</b></span></div>`).join('');
+  if (!$('src-from').value) $('src-from').value = mkStr(NOW_MK);
+}
+$('money-start').addEventListener('change', (e) => { data.money.start = parseWon(e.target.value); commit(); renderMoney(); });
+$('money-start').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('src-kind').addEventListener('change', () => { $('src-to-wrap').hidden = $('src-kind').value === 'once'; });
+$('src-add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('src-name').value.trim(), amount = parseWon($('src-amount').value), kind = $('src-kind').value, from = $('src-from').value, to = $('src-to').value;
+  if (!name) return $('src-name').focus();
+  if (!amount) return $('src-amount').focus();
+  if (!/^\d{4}-\d{2}$/.test(from)) return $('src-from').focus();
+  if (kind !== 'once' && to && to < from) { toast('끝나는 달이 시작보다 빨라요'); return $('src-to').focus(); }
+  data.money.sources.push({ id: uid(), name: name.slice(0, 60), kind, amount, from, to: kind === 'once' ? '' : to || '' });
+  commit(); $('src-name').value = ''; $('src-amount').value = ''; $('src-to').value = '';
+  renderMoney(); $('src-name').focus();
+});
+$('src-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-src-del]'); if (!b) return;
+  const i = data.money.sources.findIndex((x) => x.id === b.dataset.srcDel); if (i < 0) return;
+  const gone = data.money.sources.splice(i, 1)[0]; commit(); renderMoney();
+  toast(`"${gone.name}" 지웠어요`, '되돌리기', () => { data.money.sources.splice(i, 0, gone); commit(); renderMoney(); });
+});
+$('need-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.need-btn'); if (!b) return;
+  if (b.dataset.needBid) openBlock({ id: b.dataset.needBid }); else openCell(Number(b.dataset.needY), Number(b.dataset.needM));
+});
+// 금액 칸: 치는 대로 1,000 단위 쉼표
+document.addEventListener('input', (e) => {
+  const t = e.target; if (!t.matches?.('.cost, .cost-in, #cell-cost, #multi-cost, #block-cost, #money-start, #src-amount')) return;
+  const n = parseInt(t.value.replace(/[^\d]/g, ''), 10);
+  const v = Number.isFinite(n) ? Math.min(n, 1e12).toLocaleString('ko-KR') : '';
+  if (v !== t.value) { const atEnd = t.selectionStart === t.value.length; t.value = v; if (atEnd) t.setSelectionRange(v.length, v.length); }
+});
+
 /* ---------------- 이벤트 ---------------- */
 $('room-form').addEventListener('submit', (e) => { e.preventDefault(); cloud.open($('room-name').value); });
 $('tab-all').addEventListener('click', () => { history.pushState(null, '', '#all'); show('all'); });
 $('tab-year').addEventListener('click', () => goYear(curYear));
 $('tab-todo').addEventListener('click', () => { history.pushState(null, '', '#todo'); show('todo'); });
+$('tab-money').addEventListener('click', () => { history.pushState(null, '', '#money'); show('money'); });
 $('tab-mandal').addEventListener('click', () => { history.pushState(null, '', '#mandal'); show('mandal'); });
 window.addEventListener('popstate', route);
 
@@ -946,7 +1099,9 @@ $('multi-form').addEventListener('submit', (e) => {
   const lines = $('multi-text').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.slice(0, 200));
   if (!lines.length) { $('multi-text').focus(); return; }
   const gs = lines.map(() => uid());
-  for (const { y, m } of multi) lines.forEach((t, i) => items(y, m).push({ id: uid(), text: t, done: false, g: gs[i] }));
+  const c = parseWon($('multi-cost').value);
+  for (const { y, m } of multi) lines.forEach((t, i) => items(y, m).push({ id: uid(), text: t, done: false, g: gs[i], ...(c ? { cost: c } : {}) }));
+  $('multi-cost').value = '';
   const n = multi.length; commit(); closeMulti(); renderAll();
   toast(`${n}칸에 ${lines.length}개씩 추가했어요`);
 });
@@ -973,7 +1128,11 @@ bindItems(months, () => { const f = document.activeElement; renderYear(); render
 months.addEventListener('submit', (e) => {
   const f = e.target.closest('.item-add'); if (!f) return; e.preventDefault();
   const input = f.querySelector('input'), v = input.value.trim(); if (!v) return;
-  items(f.dataset.y, f.dataset.m).push({ id: uid(), text: v, done: false }); commit();
+  const it = { id: uid(), text: v, done: false }, y = Number(f.dataset.y);
+  items(f.dataset.y, f.dataset.m).push(it);
+  const c = parseWon(f.querySelector('.cost-in').value) || groupCost(it, y);
+  if (c) setCost(it, y, c);
+  commit();
   renderYear(); renderOverview();
   months.querySelector(`.item-add[data-m="${f.dataset.m}"] input`)?.focus();
 });
@@ -992,8 +1151,13 @@ bindItems($('cell-items'), () => renderCell());
 $('cell-add').addEventListener('submit', (e) => {
   e.preventDefault(); if (!modal) return;
   const v = $('cell-input').value.trim(); if (!v) return;
-  items(modal.y, modal.m).push({ id: uid(), text: v, done: false }); commit();
-  $('cell-input').value = ''; renderCell(); $('cell-input').focus();
+  const it = { id: uid(), text: v, done: false };
+  const c = parseWon($('cell-cost').value);
+  items(modal.y, modal.m).push(it);
+  const prev = groupCost(it, modal.y);
+  if (c || prev) setCost(it, modal.y, c || prev);
+  commit();
+  $('cell-input').value = ''; $('cell-cost').value = ''; renderCell(); $('cell-input').focus();
 });
 $('cell-memo').addEventListener('input', (e) => { if (modal) { plan(modal.y).memos[modal.m] = e.target.value; commit(); } });
 $('cell-close').addEventListener('click', closeCell);

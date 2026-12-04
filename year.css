@@ -429,3 +429,91 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
   .rt-dup-txt{display:none}
   .rt-list{position:relative}
 }
+
+/* ---------- 금액 ---------- */
+.item .cost{flex:0 0 96px;width:96px;min-width:0;border:0;border-radius:6px;background:transparent;padding:6px 4px;font-size:13px;font-weight:600;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.item .cost::placeholder{color:#C3C8D6;font-weight:500}
+.item .cost:hover{background:#F5F6FB}
+.item .cost:focus{outline:2px solid var(--cobalt);background:#fff}
+.item.done .cost{color:var(--faint)}
+.item-add .cost-in{flex:0 0 108px;width:108px;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+.g-cost{font-size:10.5px;font-weight:700;opacity:.7;margin-left:3px;letter-spacing:-.01em}
+.g-block .g-cost{opacity:.85}
+.block-form #block-cost,#multi-cost{width:100%;box-sizing:border-box;margin-bottom:10px}
+
+/* ---------- 돈 계획 ---------- */
+.money-lead{margin:0;flex-basis:100%;font-size:13px;color:var(--muted)}
+.money-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.m-stat{display:flex;flex-direction:column;gap:3px;padding:14px 16px;border-radius:12px;background:#F5F6FB}
+.m-stat span{font-size:12.5px;font-weight:700;color:var(--muted)}
+.m-stat b{font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;word-break:keep-all}
+.m-stat small{font-size:11.5px;color:var(--faint)}
+.m-stat.ok{background:#E9F7EF}.m-stat.ok b{color:var(--done)}
+.m-stat.bad{background:#FDECEE}.m-stat.bad b{color:var(--danger)}
+.money-verdict{margin:14px 0 22px;padding:12px 16px;border-radius:12px;background:var(--cobalt-soft);font-size:14px;line-height:1.55;color:var(--ink)}
+.money-verdict.ok{background:#E9F7EF}
+.money-verdict.bad{background:#FFF4E5}
+.money-verdict b{color:var(--danger)}
+.money-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:28px;align-items:start}
+.money-col h3,.flow-title{margin:0 0 10px;font-size:16px}
+.money-col h3 small{font-size:12px;font-weight:500;color:var(--faint);margin-left:4px}
+.money-empty{margin:6px 0 10px;font-size:13px;color:var(--muted)}
+.need-list,.src-list{list-style:none;margin:0;padding:0}
+.need-btn{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 6px;border:0;border-bottom:1px solid var(--rule);background:none;text-align:left;font:inherit;cursor:pointer;border-radius:8px}
+.need-btn:hover{background:#F5F6FB}
+.n-when{flex:0 0 58px;font-family:"Poppins",sans-serif;font-size:13px;font-weight:600;color:var(--muted)}
+.n-name{flex:1;min-width:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.n-blk{width:4px;height:14px;border-radius:2px;background:var(--cobalt)}
+.n-tag{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#EEF0F5;color:var(--muted)}
+.n-cost{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.need.past .n-name,.need.done .n-name,.need.past .n-cost,.need.done .n-cost{color:var(--faint)}
+.need.past .n-cost,.need.done .n-cost{text-decoration:line-through}
+.money-start{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:700}
+.money-start span{flex:0 0 auto}
+.money-start input{flex:1;min-width:0;text-align:right;font-weight:700}
+.money-start em{font-style:normal;color:var(--muted)}
+.src{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--rule)}
+.src div{flex:1;min-width:0;display:flex;flex-direction:column}
+.src b{font-size:14px}
+.src small{font-size:12px;color:var(--muted)}
+.src-amt{font-weight:700;font-size:14px;color:var(--done);white-space:nowrap}
+.src .del{flex:0 0 28px;height:28px;border:0;background:none;border-radius:6px;color:var(--faint);font-size:18px;cursor:pointer}
+.src .del:hover{color:var(--danger);background:#FDECEE}
+.src-add{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding:14px;border-radius:12px;background:#F5F6FB}
+.src-row{display:flex;gap:8px}
+.src-row > *{flex:1;min-width:0}
+.src-row select{flex:0 0 96px}
+.src-row label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muted)}
+.src-row label[hidden]{display:none}
+.src-add .pw-input{width:100%;box-sizing:border-box;background:#fff}
+#src-amount{text-align:right}
+.flow-title{margin-top:28px}
+.money-flow{border-top:2px solid var(--ink)}
+.flow-row{display:grid;grid-template-columns:72px 90px minmax(0,1.2fr) minmax(0,1fr);gap:10px;align-items:center;min-height:36px;padding:4px 4px;border-bottom:1px solid var(--rule);font-size:13.5px;font-variant-numeric:tabular-nums}
+.flow-head{min-height:30px;font-size:12px;font-weight:700;color:var(--faint)}
+.f-when{font-family:"Poppins",sans-serif;font-weight:600;color:var(--muted)}
+.f-in{color:var(--done);font-weight:700}
+.f-out{color:var(--danger);font-weight:700;display:flex;flex-direction:column;min-width:0}
+.f-out small{font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-cum{position:relative;display:flex;align-items:center;height:22px}
+.f-cum i{position:absolute;left:0;top:3px;bottom:3px;border-radius:4px;background:#DCE9FF}
+.f-cum b{position:relative;padding-left:6px;font-size:13px}
+.flow-row.neg{background:#FFF6F6}
+.flow-row.neg .f-cum i{background:#FBD0D2}
+.flow-row.neg .f-cum b{color:var(--danger)}
+.flow-row.has-out .f-when{color:var(--ink)}
+@media(max-width:640px){
+  .money-sum{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .m-stat{padding:11px 12px}
+  .m-stat b{font-size:16.5px}
+  .money-grid{grid-template-columns:1fr;gap:22px}
+  .money-verdict{font-size:13.5px;margin:12px 0 18px}
+  .flow-row{grid-template-columns:52px 62px minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:12.5px}
+  .item .cost{flex-basis:104px;width:104px}
+  .item-add .cost-in{flex-basis:88px;width:88px}
+  .n-when{flex-basis:50px}
+  .view-tabs button{font-size:12px;letter-spacing:-.03em}
+}
+.money-col,.money-grid > *{min-width:0}
+.src-row input,.src-row select,.money-start input{min-width:0;width:100%;box-sizing:border-box}
+@media(max-width:640px){.src-row select{flex:0 0 84px;width:84px}}
