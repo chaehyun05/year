@@ -1256,9 +1256,10 @@ function examCard(x) {
       <b class="mini-name">${esc(x.name)}</b>${x.cat && !exTab ? `<span class="ex-cat">${esc(x.cat)}</span>` : ''}
       <span class="mini-next">${nx ? `${esc(nx.label || '')} ${sesRange(nx)}` : '<span class="na">일정 없음</span>'}</span>
       ${regOpen ? '<em class="mini-tag open">접수 중</em>' : regSoon ? `<em class="mini-tag">접수 ${md(regSoon.regFrom)}~</em>` : ''}
-      ${clash.length ? `<em class="mini-tag warn" title="다른 시험과 날짜가 겹치는 회차 ${clash.length}개">⚠ 겹침 ${clash.length}</em>` : ''}
+      ${clash.length ? `<button type="button" class="mini-tag warn" data-ex-clash aria-expanded="${exClashOpen.has(x.id)}" title="누르면 어떤 시험과 겹치는지 보여요">⚠ 날짜 겹침</button>` : ''}
       ${dd ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${dd}</b>` : ''}
       <span class="mini-btns"><button type="button" class="btn small" data-ex-toggle aria-expanded="false" aria-label="${esc(x.name)} 일정 보기">▾</button><button type="button" class="btn small" data-ex-open>고치기</button></span>
+      ${clash.length && exClashOpen.has(x.id) ? `<div class="mini-clash" role="note">${clash.map(([v, c]) => `<p><b>${esc(v.label || '회차')} ${sesRange(v)}</b> ↔ ${c.map(esc).join(', ')}</p>`).join('')}</div>` : ''}
     </article>`;
   }
   return `<article class="exam${x.done ? ' done' : ''}${open ? ' open' : ''}" draggable="true" data-exam="${esc(x.id)}" title="${open ? '' : '두 번 누르면 일정이 펼쳐져요'}">
@@ -1410,6 +1411,7 @@ $('ec-today').addEventListener('click', () => { ecMonth = NOW_MK; ecPick = today
 $('ec-list').addEventListener('click', (e) => { const b = e.target.closest('[data-ex-go]'); if (!b) return; exOpen.add(b.dataset.exGo); renderExams(); document.querySelector(`[data-exam="${CSS.escape(b.dataset.exGo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 $('ec-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-ec]'); if (!c) return; ecPick = c.dataset.ec; renderExamCal(); });
 /* 시험 분류 탭: 파일 폴더처럼 모아 보기 */
+const exClashOpen = new Set();
 let exGFold = new Set(); try { exGFold = new Set(JSON.parse(localStorage.getItem('myyear-exam-gfold') || '[]')); } catch {}
 let exTab = ''; try { exTab = localStorage.getItem('myyear-exam-tab') || ''; } catch {}
 const UNCAT = '\u0000미분류';
@@ -1657,6 +1659,7 @@ $('exam-agenda').addEventListener('click', (e) => {
 });
 $('exam-list').addEventListener('click', (e) => {
   const card = e.target.closest('[data-exam]'); if (!card) return;
+  if (e.target.closest('[data-ex-clash]')) { const id = card.dataset.exam; if (exClashOpen.has(id)) exClashOpen.delete(id); else exClashOpen.add(id); return renderExams(); }
   if (e.target.closest('[data-ex-toggle]')) return exToggle(card.dataset.exam);
   if (e.target.closest('[data-ex-open]')) openExam(card.dataset.exam);
 });
@@ -1726,8 +1729,6 @@ $('exam-tabs').addEventListener('drop', (e) => {
 });
 try { const v = localStorage.getItem('myyear-agenda-fold'); if (v !== null) $('agenda-fold').open = v === '1'; } catch {}
 $('agenda-fold').addEventListener('toggle', () => { try { localStorage.setItem('myyear-agenda-fold', $('agenda-fold').open ? '1' : '0'); } catch {} });
-$('ex-open-all').addEventListener('click', () => { for (const x of examsInTab()) exOpen.add(x.id); renderExams(); });
-$('ex-close-all').addEventListener('click', () => { exOpen.clear(); renderExams(); });
 function exToggle(id) { if (exOpen.has(id)) exOpen.delete(id); else exOpen.add(id); renderExams(); }
 // 시험 카드를 두 번 누르면 일정 펼치기/접기 (고치기는 버튼으로)
 $('exam-list').addEventListener('dblclick', (e) => {
