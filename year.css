@@ -1117,7 +1117,7 @@ textarea:focus,input:focus{outline:2px solid var(--cobalt);outline-offset:0;bord
 .ex-gh small{color:var(--muted);font-size:12.5px}
 .ex-gbody{display:flex;flex-direction:column;gap:8px;padding-left:10px;border-left:3px solid #E6E8EF;margin-left:11px}
 @media(max-width:640px){.ex-gbody{padding-left:8px;margin-left:8px}}
-.ex-group .ex-cat{display:none}
+.ex-group:not(.vgroup) .ex-cat{display:none}
 
 /* 겹침 표시: 누르면 어떤 시험과 겹치는지 */
 button.mini-tag{border:0;cursor:pointer;font-family:inherit}
@@ -1180,3 +1180,11 @@ details.ex-clash b{display:inline;margin:0}
 .exam.drop-after{box-shadow:0 3px 0 0 var(--cobalt,#2340E8)}
 .exam[draggable="true"]{cursor:grab}
 .exam.dragging{opacity:.45}
+
+/* 묶어 보기: 분류 / 유효기간 */
+.ex-list-bar{align-items:center;justify-content:space-between;flex-wrap:wrap}
+.seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:#EEF0F5}
+.seg-l{font-size:12px;color:var(--muted);padding:0 8px 0 6px;font-weight:700}
+.seg-b{border:0;background:none;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;color:var(--muted)}
+.seg-b.on{background:#fff;color:var(--ink,#1B1F2A);box-shadow:0 1px 3px rgba(20,30,60,.12)}
+.ex-group.vgroup .ex-gname{cursor:default}

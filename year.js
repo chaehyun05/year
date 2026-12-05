@@ -1489,6 +1489,7 @@ $('ec-list').addEventListener('click', (e) => { const b = e.target.closest('[dat
 $('ec-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-ec]'); if (!c) return; ecPick = c.dataset.ec; renderExamCal(); });
 /* 시험 분류 탭: 파일 폴더처럼 모아 보기 */
 const exClashOpen = new Set(), exClashDetail = new Set();
+let exGroupBy = 'cat'; try { exGroupBy = localStorage.getItem('myyear-exam-groupby') === 'valid' ? 'valid' : 'cat'; } catch {}
 let exGFold = new Set(); try { exGFold = new Set(JSON.parse(localStorage.getItem('myyear-exam-gfold') || '[]')); } catch {}
 let exTab = ''; try { exTab = localStorage.getItem('myyear-exam-tab') || ''; } catch {}
 const UNCAT = '\u0000미분류';
@@ -1580,18 +1581,25 @@ function renderExams() {
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';
   const sorted = data.examManual ? [...list] : [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
   const cats = examCats();
-  if (!exTab && cats.length) {
-    // 전체 탭: 분류별로 나눠서 보기
-    const groups = [...cats.map((c) => [c, sorted.filter((x) => x.cat === c)]), [UNCAT, sorted.filter((x) => !x.cat)]].filter(([, g]) => g.length);
-    $('exam-list').innerHTML = groups.map(([c, g]) => {
-      const folded = exGFold.has(c), label = c === UNCAT ? '미분류' : c, left = g.filter((x) => !x.done).length;
-      return `<section class="ex-group${folded ? ' folded' : ''}" data-xg="${esc(c)}">
+  const grpHtml = (key, label, g, opt = {}) => {
+    const folded = exGFold.has(key), left = g.filter((x) => !x.done).length;
+    return `<section class="ex-group${folded ? ' folded' : ''}${opt.valid ? ' vgroup' : ''}" data-gk="${esc(key)}"${opt.cat != null ? ` data-xg="${esc(opt.cat)}"` : ''}>
         <div class="ex-gh"><button type="button" class="ex-gfold" data-xg-fold aria-expanded="${!folded}" aria-label="${esc(label)} ${folded ? '펼치기' : '접기'}">${folded ? '▸' : '▾'}</button>
-        <button type="button" class="ex-gname" data-xg-go title="이 분류 탭으로 가기">${c === UNCAT ? '' : '📁 '}${esc(label)}</button>
+        ${opt.cat != null ? `<button type="button" class="ex-gname" data-xg-go title="이 분류 탭으로 가기">${opt.cat === UNCAT ? '' : '📁 '}${esc(label)}</button>` : `<span class="ex-gname">${opt.icon || ''}${esc(label)}</span>`}
         <small>${g.length}개${left < g.length ? ` · 친 시험 ${g.length - left}` : ''}</small></div>
         ${folded ? '' : `<div class="ex-gbody">${g.map(examCard).join('')}</div>`}
       </section>`;
-    }).join('');
+  };
+  if (exGroupBy === 'valid' && list.length) {
+    // 유효기간별로 묶어 보기: 1년 · 2년 · 3년 · 5년 … · 평생(없음) · 안 적음
+    const vkey = (x) => { const t = x.validFor || ''; if (!t) return 99999; if (/평생|영구|무기한|없음/.test(t)) return 9999; const m = validMonths(t); return m || 99998; };
+    const vlabel = (k, g) => k === 99999 ? '유효기간 안 적음' : k === 9999 ? '평생 (없음)' : k === 99998 ? '기타' : k % 12 === 0 ? `${k / 12}년` : `${k}개월`;
+    const keys = [...new Set(sorted.map(vkey))].sort((a, b) => a - b);
+    $('exam-list').innerHTML = keys.map((k) => { const g = sorted.filter((x) => vkey(x) === k); return grpHtml('v:' + k, vlabel(k, g), g, { valid: true, icon: k === 99999 ? '' : k === 9999 ? '♾️ ' : '⏳ ' }); }).join('');
+  } else if (!exTab && cats.length) {
+    // 전체 탭: 분류별로 나눠서 보기
+    const groups = [...cats.map((c) => [c, sorted.filter((x) => x.cat === c)]), [UNCAT, sorted.filter((x) => !x.cat)]].filter(([, g]) => g.length);
+    $('exam-list').innerHTML = groups.map(([c, g]) => grpHtml(c, c === UNCAT ? '미분류' : c, g, { cat: c })).join('');
   } else $('exam-list').innerHTML = sorted.map(examCard).join('');
   $('exam-agenda').innerHTML = examAgenda();
   $('exam-empty').hidden = list.length > 0;
@@ -1675,6 +1683,9 @@ function exTotal() {
 }
 const closeExam = () => { $('exam-modal').hidden = true; exDraft = null; };
 $('exam-add').addEventListener('click', () => openExam(null));
+function syncGroupBy() { document.querySelectorAll('[data-groupby]').forEach((b) => { const on = b.dataset.groupby === exGroupBy; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+document.querySelectorAll('[data-groupby]').forEach((b) => b.addEventListener('click', () => { exGroupBy = b.dataset.groupby; try { localStorage.setItem('myyear-exam-groupby', exGroupBy); } catch {} syncGroupBy(); renderExams(); }));
+syncGroupBy();
 function lateHint() {
   const m = validMonths($('ex-valid').value), on = $('ex-late').checked;
   $('ex-late-wrap').classList.toggle('suggest', !!m && m <= 24 && !on);
@@ -1794,8 +1805,8 @@ $('exam-list').addEventListener('toggle', (e) => { const d = e.target; if (!d.ma
 // 전체 탭의 분류 묶음: 접기/탭으로 가기, 묶음에 끌어다 놓기
 $('exam-list').addEventListener('click', (e) => {
   const g = e.target.closest('.ex-group'); if (!g || !e.target.closest('.ex-gh')) return;
-  const c = g.dataset.xg;
-  if (e.target.closest('[data-xg-go]')) return setExTab(c);
+  const c = g.dataset.gk;
+  if (e.target.closest('[data-xg-go]')) return setExTab(g.dataset.xg);
   if (e.target.closest('[data-xg-fold]')) { if (exGFold.has(c)) exGFold.delete(c); else exGFold.add(c); try { localStorage.setItem('myyear-exam-gfold', JSON.stringify([...exGFold])); } catch {} renderExams(); }
 });
 // 끌어서 순서 바꾸기 (카드 위/아래에 놓기) · 묶음 제목에 놓으면 분류만 바꾸기
@@ -1826,10 +1837,11 @@ $('exam-list').addEventListener('drop', (e) => {
     const at = ord.indexOf(sp.card.dataset.exam) + (sp.after ? 1 : 0); ord.splice(at, 0, id);
     data.exams = [...ord.map((k) => data.exams.find((v) => v.id === k)), ...rest];
     const tgt = data.exams.find((v) => v.id === sp.card.dataset.exam);
-    const grouped = !!sp.card.closest('.ex-group');
+    const grouped = !!sp.card.closest('.ex-group[data-xg]');
     if (grouped && (tgt.cat || '') !== (x.cat || '')) { x.cat = tgt.cat || ''; toast(`"${x.name}"을(를) ${x.cat || '미분류'}(으)로 옮겼어요`); }
     data.examManual = true; commit(); renderExams(); return;
   }
+  if (sp.group.dataset.xg == null) return renderExams();
   const cat = sp.group.dataset.xg === UNCAT ? '' : sp.group.dataset.xg;
   if ((x.cat || '') === cat) return renderExams();
   x.cat = cat; commit(); renderExams(); toast(`"${x.name}"을(를) ${cat || '미분류'}(으)로 옮겼어요`);

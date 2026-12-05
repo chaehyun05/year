@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=57">
+  <link rel="stylesheet" href="year.css?v=58">
 </head>
 <body>
   <div class="container">
@@ -196,7 +196,7 @@
           </div>
         </details>
         <details class="fold agenda-fold" id="agenda-fold" open><summary><span class="ec-tri" aria-hidden="true">▶</span> 다가오는 일정</summary><div id="exam-agenda"></div></details>
-        <div class="ex-list-bar"><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
+        <div class="ex-list-bar"><div class="seg" role="group" aria-label="묶어 보기"><span class="seg-l">묶어 보기</span><button type="button" class="seg-b" data-groupby="cat">📁 분류</button><button type="button" class="seg-b" data-groupby="valid">⏳ 유효기간</button></div><button type="button" class="btn primary" id="exam-add">＋ 시험 추가</button></div>
         <div class="exam-list" id="exam-list"></div>
         <p class="money-empty" id="exam-empty">치고 싶은 시험을 추가해 보세요. 회차별 시험일·접수 기간, 공부 기간, 응시료·학원비, 그 밖에 필요한 내용을 적어 둘 수 있어요.</p>
       </section>
@@ -471,6 +471,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=fill2"></script>
+  <script src="year.js?v=vg1"></script>
 </body>
 </html>
