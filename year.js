@@ -1284,6 +1284,12 @@ function lateTip(x) {
   const lf = lateFrom(x), nb = x.needBy ? x.needBy.replace('-', '.').replace(/\.0/, '.') : '';
   return lf ? `${lf} 이후에 보면 ${nb}까지 유효` : nb ? `${nb}에 필요` : '유효기간이 짧아서 필요할 때쯤 따기';
 }
+// 일정이 없는 이유를 짧게: 상시 시험 / 지난 일정만 / 발표 전
+function noSesLabel(x) {
+  if (/상시/.test(x.memo || '')) return '상시 시험 · 원하는 날 접수';
+  if (x.sessions.length) return '남은 일정 없음';
+  return '일정 발표 전 · 나오면 고치기에서 추가';
+}
 function studyDays(t) {
   if (!t) return 0;
   const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number); if (!nums.length) return 0;
@@ -1319,7 +1325,7 @@ function examCard(x) {
     return `<article class="exam mini${x.done ? ' done' : ''}" draggable="true" data-exam="${esc(x.id)}" title="두 번 누르면 일정이 펼쳐져요">
       <input type="checkbox" class="mini-chk" data-ex-done ${x.done ? 'checked' : ''} aria-label="${esc(x.name)} 친 시험" title="친 시험이면 체크">
       <b class="mini-name">${esc(x.name)}</b>${x.cat && !exTab ? `<span class="ex-cat">${esc(x.cat)}</span>` : ''}
-      <span class="mini-next">${nx ? `${esc(nx.label || '')} ${sesRange(nx)}` : '<span class="na">일정 없음</span>'}</span>
+      <span class="mini-next">${nx ? `${esc(nx.label || '')} ${sesRange(nx)}` : `<span class="na">${noSesLabel(x)}</span>`}</span>
       ${regOpen ? '<em class="mini-tag open">접수 중</em>' : regSoon ? `<em class="mini-tag">접수 ${md(regSoon.regFrom)}~</em>` : ''}
       ${x.late && !x.done ? `<em class="mini-tag late" title="${esc(lateTip(x))}">⏳ 늦게 따기${lateFrom(x) ? ` · ${lateFrom(x)}~` : ''}</em>` : ''}
       ${vInfo && vInfo.tag ? `<em class="mini-tag valid ${vInfo.cls}" title="유효기간 ${esc(x.validFor)}">${vInfo.tag}</em>` : ''}
