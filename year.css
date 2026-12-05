@@ -1217,3 +1217,4 @@ details.ex-clash b{display:inline;margin:0}
 .lang-actions .sp{flex:1}
 .empty-note{color:var(--muted);font-size:14px}
 @media (max-width:640px){.lang-form{grid-template-columns:1fr}.ls-when{flex-basis:86px}}
+.mini-tag.study{background:#F1EEFF;color:#5B3FD6;border-color:transparent}

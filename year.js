@@ -1429,6 +1429,7 @@ function examCard(x) {
       ${regOpen ? '<em class="mini-tag open">접수 중</em>' : regSoon ? `<em class="mini-tag">접수 ${md(regSoon.regFrom)}~</em>` : ''}
       ${x.late && !x.done ? `<em class="mini-tag late" title="${esc(lateTip(x))}">⏳ 늦게 따기${lateFrom(x) ? ` · ${lateFrom(x)}~` : ''}</em>` : ''}
       ${vInfo && vInfo.tag ? `<em class="mini-tag valid ${vInfo.cls}" title="유효기간 ${esc(x.validFor)}">${vInfo.tag}</em>` : ''}
+      ${x.studyAvg && !x.done ? `<em class="mini-tag study" title="평균 공부 기간">📚 ${esc(x.studyAvg)}</em>` : ''}
       ${clash.length ? `<button type="button" class="mini-tag warn" data-ex-clash aria-expanded="${exClashOpen.has(x.id)}" title="누르면 어떤 시험과 겹치는지 보여요">⚠ 날짜 겹침</button>` : ''}
       ${dd ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${dd}</b>` : ''}
       <span class="mini-btns"><button type="button" class="btn small" data-ex-toggle aria-expanded="false" aria-label="${esc(x.name)} 일정 보기">▾</button><button type="button" class="btn small" data-ex-open>고치기</button></span>
