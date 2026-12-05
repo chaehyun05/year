@@ -1163,3 +1163,20 @@ details.ex-clash b{display:inline;margin:0}
 .ec-day li.k-valid em{background:#FDECEC;color:#B03A2E}
 .ec-legend .k-valid{color:#B03A2E}
 .exam.mini.done{opacity:1;background:#F7F8FA}.exam.mini.done .mini-next,.exam.mini.done .mini-chk{opacity:.7}
+
+/* 늦게 따기 */
+.late-wrap{margin:8px 0 4px;padding:8px 12px;border-radius:10px;background:#F7F8FA}
+.late-wrap.suggest{background:#FFF8EC;outline:1px solid #F3DDB2}
+.late-chk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;cursor:pointer}
+.late-chk small{color:var(--muted);font-size:12px}
+.late-need{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px}
+.late-need span{font-weight:700}
+.late-need input{max-width:170px}
+.late-tip{margin:4px 0 0;font-size:12.5px;color:#8A5300}
+.late-tip:empty{display:none}
+.mini-tag.late{background:#F1ECFB;color:#5B3FA0}
+/* 끌어서 순서 바꾸기 */
+.exam.drop-before{box-shadow:0 -3px 0 0 var(--cobalt,#2340E8)}
+.exam.drop-after{box-shadow:0 3px 0 0 var(--cobalt,#2340E8)}
+.exam[draggable="true"]{cursor:grab}
+.exam.dragging{opacity:.45}

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=56">
+  <link rel="stylesheet" href="year.css?v=57">
 </head>
 <body>
   <div class="container">
@@ -372,6 +372,11 @@
           <input type="text" id="ex-valid" class="pw-input" maxlength="30" placeholder="예: 2년, 6개월, 평생" aria-label="유효기간">
           <div class="savg-chips" role="group" aria-label="빠른 입력"><button type="button" class="chip-btn" data-valid="1년">1년</button><button type="button" class="chip-btn" data-valid="2년">2년</button><button type="button" class="chip-btn" data-valid="3년">3년</button><button type="button" class="chip-btn" data-valid="5년">5년</button><button type="button" class="chip-btn" data-valid="평생">평생</button></div>
         </div>
+        <div class="late-wrap" id="ex-late-wrap">
+          <label class="late-chk"><input type="checkbox" id="ex-late"> <b>⏳ 늦게 따기</b> <small>유효기간이 짧으면 필요할 때쯤 따도록 표시해 둬요</small></label>
+          <label class="late-need" id="ex-needby-row" hidden><span>필요한 때</span><input type="month" id="ex-needby" class="pw-input" min="2000-01" max="2999-12" aria-label="자격증이 필요한 때"></label>
+          <p class="late-tip" id="ex-late-tip"></p>
+        </div>
         <label class="valid-pass"><span>합격일 · 성적 발표일</span><input type="date" id="ex-pass" class="pw-input" min="1900-01-01" max="2999-12-31" aria-label="합격일 또는 성적 발표일"><small>비워 두면 '친 시험'으로 체크했을 때 마지막 회차 발표일부터 계산해요</small></label>
 
         <h4>드는 돈</h4>
@@ -466,6 +471,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=valid2"></script>
+  <script src="year.js?v=late1"></script>
 </body>
 </html>

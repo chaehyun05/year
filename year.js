@@ -73,7 +73,7 @@ function validate(raw) {
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const exams = (Array.isArray(raw.exams) ? raw.exams : []).filter((x) => x && typeof x.name === 'string' && x.name.trim()).slice(0, 100).map((x) => ({
     id: typeof x.id === 'string' ? x.id : uid(), name: x.name.slice(0, 80), done: !!x.done,
-    studyFrom: dOk(x.studyFrom), studyTo: dOk(x.studyTo), studyAvg: str(x.studyAvg, 40), validFor: str(x.validFor, 30), passDate: dOk(x.passDate),
+    studyFrom: dOk(x.studyFrom), studyTo: dOk(x.studyTo), studyAvg: str(x.studyAvg, 40), validFor: str(x.validFor, 30), passDate: dOk(x.passDate), late: x.late === true, needBy: /^\d{4}-\d{2}$/.test(x.needBy || '') ? x.needBy : '',
     fee: okWon(x.fee) ? x.fee : 0, academy: okWon(x.academy) ? x.academy : 0, etcCost: okWon(x.etcCost) ? x.etcCost : 0, academyNote: str(x.academyNote, 120),
     sessions: (Array.isArray(x.sessions) ? x.sessions : []).filter((v) => v && typeof v === 'object').slice(0, 30).map((v) => ({
       id: typeof v.id === 'string' ? v.id : uid(), label: str(v.label, 30), date: dOk(v.date), dateTo: dOk(v.dateTo), regFrom: dOk(v.regFrom), regTo: dOk(v.regTo), result: dOk(v.result), pick: !!v.pick })),
@@ -87,7 +87,7 @@ function validate(raw) {
   const MK = /^\d{4}-\d{2}$/;
   const examPlan = (Array.isArray(raw.examPlan) ? raw.examPlan : []).filter((p) => p && typeof p.text === 'string' && p.text.trim() && MK.test(p.from)).slice(0, 200)
     .map((p) => ({ id: typeof p.id === 'string' ? p.id : uid(), text: p.text.trim().slice(0, 60), from: p.from, to: MK.test(p.to) && p.to >= p.from ? p.to : p.from, color: EX_COLORS.includes(p.color) ? p.color : EX_COLORS[0] }));
-  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats, examYears, examPlan };
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats, examYears, examPlan, examManual: raw.examManual === true };
   if (raw.__inner) return out;
   // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
   const vers = [];
@@ -1269,6 +1269,21 @@ function validInfo(x) {   // 카드에 보일 유효기간 글
   const tail = left < 0 ? '<em class="v-badge gone">만료됨</em>' : left <= 90 ? `<em class="v-badge soon">D-${left}</em>` : `<em class="v-badge">${left >= 365 ? `${Math.floor(left / 365)}년 ${Math.floor((left % 365) / 30)}개월 남음` : `${Math.floor(left / 30)}개월 남음`}</em>`;
   return { text: `${esc(t)} · <b>${shortD(e.until)}까지</b> ${tail}`, cls, tag: left < 0 ? '유효 만료' : left <= 90 ? `유효 만료 D-${left}` : `유효 ~${shortD(e.until)}` };
 }
+// 늦게 따기: 필요한 때(needBy)에서 유효기간만큼 거꾸로 → 이때 이후에 보면 필요할 때까지 유효
+function validMonths(t) {
+  if (!t || /평생|영구|무기한|없음/.test(t)) return 0;
+  const n = Math.max(...((t.match(/\d+(?:\.\d+)?/g) || ['0']).map(Number)));
+  return /년/.test(t) ? Math.round(n * 12) : /개월|달|월/.test(t) ? Math.round(n) : 0;
+}
+function lateFrom(x) {
+  const m = validMonths(x.validFor); if (!x.needBy || !m) return '';
+  const [y, mo] = x.needBy.split('-').map(Number), k = y * 12 + mo - 1 - m;
+  return `${Math.floor(k / 12)}.${(k % 12) + 1}`;
+}
+function lateTip(x) {
+  const lf = lateFrom(x), nb = x.needBy ? x.needBy.replace('-', '.').replace(/\.0/, '.') : '';
+  return lf ? `${lf} 이후에 보면 ${nb}까지 유효` : nb ? `${nb}에 필요` : '유효기간이 짧아서 필요할 때쯤 따기';
+}
 function studyDays(t) {
   if (!t) return 0;
   const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number); if (!nums.length) return 0;
@@ -1306,6 +1321,7 @@ function examCard(x) {
       <b class="mini-name">${esc(x.name)}</b>${x.cat && !exTab ? `<span class="ex-cat">${esc(x.cat)}</span>` : ''}
       <span class="mini-next">${nx ? `${esc(nx.label || '')} ${sesRange(nx)}` : '<span class="na">일정 없음</span>'}</span>
       ${regOpen ? '<em class="mini-tag open">접수 중</em>' : regSoon ? `<em class="mini-tag">접수 ${md(regSoon.regFrom)}~</em>` : ''}
+      ${x.late && !x.done ? `<em class="mini-tag late" title="${esc(lateTip(x))}">⏳ 늦게 따기${lateFrom(x) ? ` · ${lateFrom(x)}~` : ''}</em>` : ''}
       ${vInfo && vInfo.tag ? `<em class="mini-tag valid ${vInfo.cls}" title="유효기간 ${esc(x.validFor)}">${vInfo.tag}</em>` : ''}
       ${clash.length ? `<button type="button" class="mini-tag warn" data-ex-clash aria-expanded="${exClashOpen.has(x.id)}" title="누르면 어떤 시험과 겹치는지 보여요">⚠ 날짜 겹침</button>` : ''}
       ${dd ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${dd}</b>` : ''}
@@ -1325,6 +1341,7 @@ function examCard(x) {
     ${open ? `<div class="ex-more">
     <dl class="ex-facts">
       ${vInfo ? `<div><dt>유효기간</dt><dd>${vInfo.text}</dd></div>` : ''}
+      ${x.late && !x.done ? `<div><dt>⏳ 늦게 따기</dt><dd>${esc(lateTip(x))}</dd></div>` : ''}
       ${x.studyAvg ? `<div><dt>공부 기간</dt><dd>평균 ${esc(x.studyAvg)}${startHint}</dd></div>` : ''}
       ${study ? `<div><dt>공부 기간</dt><dd>${study}${studyPct != null ? `<i class="t-bar"><i style="width:${studyPct}%"></i></i>` : ''}</dd></div>` : ''}
       ${cost ? `<div><dt>드는 돈</dt><dd>${won(cost)}<small>${[x.fee ? `응시료 ${wonShort(x.fee)}` : '', x.academy ? `학원 ${wonShort(x.academy)}` : '', x.etcCost ? `기타 ${wonShort(x.etcCost)}` : ''].filter(Boolean).join(' · ')}</small></dd></div>` : ''}
@@ -1555,7 +1572,7 @@ function renderExams() {
   renderExamCal();
   const list = examsInTab(); data.exams ||= [];
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';
-  const sorted = [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
+  const sorted = data.examManual ? [...list] : [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
   const cats = examCats();
   if (!exTab && cats.length) {
     // 전체 탭: 분류별로 나눠서 보기
@@ -1581,11 +1598,12 @@ let exDraft = null;
 const EX_EXTRA_HINTS = ['목표 점수', '시험 장소', '준비물', '접수 사이트', '교재', '합격 기준'];
 function openExam(id) {
   const x = id && data.exams.find((v) => v.id === id);
-  exDraft = x ? JSON.parse(JSON.stringify(x)) : { id: uid(), name: '', done: false, studyFrom: '', studyTo: '', studyAvg: '', validFor: '', passDate: '', fee: 0, academy: 0, etcCost: 0, academyNote: '', sessions: [], extras: [], memo: '', _new: true };
+  exDraft = x ? JSON.parse(JSON.stringify(x)) : { id: uid(), name: '', done: false, studyFrom: '', studyTo: '', studyAvg: '', validFor: '', passDate: '', late: false, needBy: '', fee: 0, academy: 0, etcCost: 0, academyNote: '', sessions: [], extras: [], memo: '', _new: true };
   $('exam-title').textContent = x ? '시험 고치기' : '시험 추가';
   $('ex-name').value = exDraft.name; $('ex-donechk').checked = exDraft.done;
   $('ex-savg').value = exDraft.studyAvg || '';
   $('ex-valid').value = exDraft.validFor || ''; $('ex-pass').value = exDraft.passDate || '';
+  $('ex-late').checked = !!exDraft.late; $('ex-needby').value = exDraft.needBy || ''; lateHint();
   if (exDraft._new && exTab && exTab !== UNCAT) exDraft.cat = exTab;
   $('ex-cat').value = exDraft.cat || '';
   $('ex-cat-list').innerHTML = examCats().map((c) => `<option value="${esc(c)}"></option>`).join('');
@@ -1651,7 +1669,16 @@ function exTotal() {
 }
 const closeExam = () => { $('exam-modal').hidden = true; exDraft = null; };
 $('exam-add').addEventListener('click', () => openExam(null));
-document.querySelectorAll('[data-valid]').forEach((b) => b.addEventListener('click', () => { $('ex-valid').value = b.dataset.valid; }));
+function lateHint() {
+  const m = validMonths($('ex-valid').value), on = $('ex-late').checked;
+  $('ex-late-wrap').classList.toggle('suggest', !!m && m <= 24 && !on);
+  $('ex-needby-row').hidden = !on;
+  const tmp = { validFor: $('ex-valid').value, needBy: $('ex-needby').value };
+  $('ex-late-tip').textContent = on ? (lateFrom(tmp) ? `→ ${lateTip(tmp)}` : '필요한 때를 넣으면 언제부터 보면 되는지 알려 줘요') : m && m <= 24 ? `유효기간이 짧아요(${$('ex-valid').value}). 필요할 때쯤 따는 게 좋아요.` : '';
+}
+document.querySelectorAll('[data-valid]').forEach((b) => b.addEventListener('click', () => { $('ex-valid').value = b.dataset.valid; lateHint(); }));
+['ex-valid', 'ex-late', 'ex-needby'].forEach((id) => $(id).addEventListener('input', lateHint));
+$('ex-late').addEventListener('change', lateHint);
 document.querySelectorAll('[data-savg]').forEach((b) => b.addEventListener('click', () => { $('ex-savg').value = b.dataset.savg; }));
 $('exam-close').addEventListener('click', closeExam);
 $('ex-cancel').addEventListener('click', closeExam);
@@ -1691,7 +1718,7 @@ $('exam-form').addEventListener('submit', (e) => {
   const sf = exDraft.studyFrom || '', st = exDraft.studyTo || '';
   const bad = exDraft.sessions.find((v) => v.regFrom && v.regTo && v.regTo < v.regFrom);
   if (bad) { $('exam-error').textContent = `${bad.label || '회차'}: 접수 마감이 접수 시작보다 빨라요.`; return; }
-  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, cat: $('ex-cat').value.trim().slice(0, 30), studyFrom: sf, studyTo: st, studyAvg: $('ex-savg').value.trim().slice(0, 40), validFor: $('ex-valid').value.trim().slice(0, 30), passDate: /^\d{4}-\d{2}-\d{2}$/.test($('ex-pass').value) ? $('ex-pass').value : '',
+  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, cat: $('ex-cat').value.trim().slice(0, 30), studyFrom: sf, studyTo: st, studyAvg: $('ex-savg').value.trim().slice(0, 40), validFor: $('ex-valid').value.trim().slice(0, 30), late: $('ex-late').checked, needBy: /^\d{4}-\d{2}$/.test($('ex-needby').value) ? $('ex-needby').value : '', passDate: /^\d{4}-\d{2}-\d{2}$/.test($('ex-pass').value) ? $('ex-pass').value : '',
     fee: parseWon($('ex-fee').value), academy: parseWon($('ex-academy').value), etcCost: parseWon($('ex-etc').value),
     academyNote: $('ex-anote').value.trim().slice(0, 120), memo: $('ex-memo').value.slice(0, 3000),
     sessions: exDraft.sessions.map((v, i) => ({ ...v, label: (v.label || '').trim() || `${i + 1}회차`, dateTo: v.dateTo && v.date && v.dateTo > v.date ? v.dateTo : '' })),
@@ -1765,12 +1792,39 @@ $('exam-list').addEventListener('click', (e) => {
   if (e.target.closest('[data-xg-go]')) return setExTab(c);
   if (e.target.closest('[data-xg-fold]')) { if (exGFold.has(c)) exGFold.delete(c); else exGFold.add(c); try { localStorage.setItem('myyear-exam-gfold', JSON.stringify([...exGFold])); } catch {} renderExams(); }
 });
-$('exam-list').addEventListener('dragover', (e) => { const g = e.target.closest('.ex-group'); if (!g || !e.dataTransfer.types.includes('text/x-exam')) return; e.preventDefault(); $('exam-list').querySelectorAll('.ex-group.drop').forEach((x) => x !== g && x.classList.remove('drop')); g.classList.add('drop'); });
-$('exam-list').addEventListener('dragleave', (e) => { const g = e.target.closest('.ex-group'); if (g && !g.contains(e.relatedTarget)) g.classList.remove('drop'); });
+// 끌어서 순서 바꾸기 (카드 위/아래에 놓기) · 묶음 제목에 놓으면 분류만 바꾸기
+let exDragId = '';
+$('exam-list').addEventListener('dragstart', (e) => { exDragId = e.target.closest?.('[data-exam]')?.dataset.exam || ''; });
+const clearDrop = () => $('exam-list').querySelectorAll('.drop,.drop-before,.drop-after').forEach((x) => x.classList.remove('drop', 'drop-before', 'drop-after'));
+function dropSpot(e) {
+  const card = e.target.closest('[data-exam]');
+  if (card && card.dataset.exam !== exDragId) { const r = card.getBoundingClientRect(); return { card, after: e.clientY > r.top + r.height / 2 }; }
+  const g = e.target.closest('.ex-group'); return g ? { group: g } : null;
+}
+$('exam-list').addEventListener('dragover', (e) => {
+  if (!e.dataTransfer.types.includes('text/x-exam')) return;
+  const sp = dropSpot(e); clearDrop(); if (!sp) return; e.preventDefault();
+  if (sp.card) sp.card.classList.add(sp.after ? 'drop-after' : 'drop-before'); else sp.group.classList.add('drop');
+  // 화면 끝에 가까우면 자동 스크롤
+  if (e.clientY < 70) scrollBy(0, -18); else if (e.clientY > innerHeight - 70) scrollBy(0, 18);
+});
+$('exam-list').addEventListener('dragleave', (e) => { if (!$('exam-list').contains(e.relatedTarget)) clearDrop(); });
 $('exam-list').addEventListener('drop', (e) => {
-  const g = e.target.closest('.ex-group'); const id = e.dataTransfer.getData('text/x-exam'); if (!g || !id) return;
+  const id = e.dataTransfer.getData('text/x-exam'); const sp = dropSpot(e); clearDrop(); if (!id || !sp) return;
   e.preventDefault(); const x = data.exams.find((v) => v.id === id); if (!x) return;
-  const cat = g.dataset.xg === UNCAT ? '' : g.dataset.xg;
+  if (sp.card) {
+    // 지금 보이는 순서를 그대로 저장한 뒤 옮기기
+    const shown = [...$('exam-list').querySelectorAll('[data-exam]')].map((c) => c.dataset.exam);
+    const rest = data.exams.filter((v) => !shown.includes(v.id));
+    let ord = shown.filter((v) => v !== id);
+    const at = ord.indexOf(sp.card.dataset.exam) + (sp.after ? 1 : 0); ord.splice(at, 0, id);
+    data.exams = [...ord.map((k) => data.exams.find((v) => v.id === k)), ...rest];
+    const tgt = data.exams.find((v) => v.id === sp.card.dataset.exam);
+    const grouped = !!sp.card.closest('.ex-group');
+    if (grouped && (tgt.cat || '') !== (x.cat || '')) { x.cat = tgt.cat || ''; toast(`"${x.name}"을(를) ${x.cat || '미분류'}(으)로 옮겼어요`); }
+    data.examManual = true; commit(); renderExams(); return;
+  }
+  const cat = sp.group.dataset.xg === UNCAT ? '' : sp.group.dataset.xg;
   if ((x.cat || '') === cat) return renderExams();
   x.cat = cat; commit(); renderExams(); toast(`"${x.name}"을(를) ${cat || '미분류'}(으)로 옮겼어요`);
 });
