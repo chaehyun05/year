@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=58">
+  <link rel="stylesheet" href="year.css?v=59">
 </head>
 <body>
   <div class="container">
@@ -52,6 +52,7 @@
         <button type="button" role="tab" id="tab-money" aria-selected="false">돈<span class="tl"> 계획</span></button>
         <button type="button" role="tab" id="tab-exam" aria-selected="false">시험</button>
         <button type="button" role="tab" id="tab-todo" aria-selected="false">할 일</button>
+        <button type="button" role="tab" id="tab-lang" aria-selected="false">언어</button>
         <button type="button" role="tab" id="tab-mandal" aria-selected="false" hidden>만다라트</button>
       </nav>
 
@@ -233,6 +234,16 @@
           <span class="todo-count" id="todo-count"></span>
         </div>
         <ul class="items todo-items" id="todo-items"></ul>
+      </section>
+
+      <!-- 언어 공부 계획 -->
+      <section class="card" id="view-lang" role="tabpanel" aria-labelledby="tab-lang" hidden>
+        <div class="table-header">
+          <h2>언어 공부</h2>
+          <div class="actions"><button type="button" class="btn" id="lang-add">＋ 언어 추가</button></div>
+        </div>
+        <p class="hint">시험 없이 공부하는 언어 계획이에요. 단계를 끝내면 체크하고, 시험을 칠 때가 되면 시험 탭에 따로 넣어요. 원칙: 동시에 2~3개까지, 앞 언어가 중급이 되면 다음 언어 시작.</p>
+        <div class="lang-list" id="lang-list"></div>
       </section>
 
       <!-- 4. 만다라트 -->
@@ -471,6 +482,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=vg1"></script>
+  <script src="year.js?v=lang1"></script>
 </body>
 </html>

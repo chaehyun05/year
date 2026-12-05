@@ -1188,3 +1188,32 @@ details.ex-clash b{display:inline;margin:0}
 .seg-b{border:0;background:none;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;color:var(--muted)}
 .seg-b.on{background:#fff;color:var(--ink,#1B1F2A);box-shadow:0 1px 3px rgba(20,30,60,.12)}
 .ex-group.vgroup .ex-gname{cursor:default}
+
+/* 언어 공부 탭 */
+.lang-list{display:grid;gap:14px;margin-top:16px}
+.lang-card{border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;background:#fff}
+.lang-card.all-done{border-color:var(--done)}
+.lang-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.lang-head h3{margin:0;font-size:19px;font-weight:900}
+.lang-lv{font-size:13px;font-weight:700;color:var(--muted)}
+.lang-lv b{color:var(--cobalt)}
+.lang-btns{margin-left:auto;display:flex;gap:6px}
+.lang-bar{height:6px;border-radius:99px;background:var(--rule);margin:12px 0 10px;overflow:hidden}
+.lang-bar i{display:block;height:100%;background:var(--cobalt);border-radius:99px}
+.lang-steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.lang-steps label{display:flex;align-items:flex-start;gap:10px;padding:6px 4px;border-radius:8px;cursor:pointer;font-size:14px}
+.lang-steps label:hover{background:var(--bg)}
+.lang-steps input{margin-top:3px;flex:0 0 auto;width:17px;height:17px;accent-color:var(--cobalt)}
+.ls-when{flex:0 0 112px;font-weight:800;color:var(--cobalt);font-size:13px}
+.lang-steps li.done .ls-text,.lang-steps li.done .ls-when{color:var(--faint);text-decoration:line-through}
+.lang-steps li.empty{font-size:13px;color:var(--muted);padding:6px 4px}
+.lang-meta{display:flex;flex-direction:column;gap:3px;margin:10px 0 0;font-size:13px;color:#4a5369}
+.lang-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lang-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:var(--muted)}
+.lang-form label.wide{grid-column:1/-1}
+.lang-form small{font-weight:600;color:var(--faint)}
+.lang-form input,.lang-form textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:500;color:var(--ink);resize:vertical}
+.lang-actions{display:flex;gap:8px;margin-top:12px}
+.lang-actions .sp{flex:1}
+.empty-note{color:var(--muted);font-size:14px}
+@media (max-width:640px){.lang-form{grid-template-columns:1fr}.ls-when{flex-basis:86px}}

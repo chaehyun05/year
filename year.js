@@ -87,7 +87,11 @@ function validate(raw) {
   const MK = /^\d{4}-\d{2}$/;
   const examPlan = (Array.isArray(raw.examPlan) ? raw.examPlan : []).filter((p) => p && typeof p.text === 'string' && p.text.trim() && MK.test(p.from)).slice(0, 200)
     .map((p) => ({ id: typeof p.id === 'string' ? p.id : uid(), text: p.text.trim().slice(0, 60), from: p.from, to: MK.test(p.to) && p.to >= p.from ? p.to : p.from, color: EX_COLORS.includes(p.color) ? p.color : EX_COLORS[0] }));
-  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats, examYears, examPlan, examManual: raw.examManual === true };
+  // 언어 공부 계획 (시험 없이 공부만) — 처음 한 번은 기본 계획으로 채움
+  const langs = (Array.isArray(raw.langs) ? raw.langs : LANG_SEED()).filter((l) => l && typeof l.name === 'string' && l.name.trim()).slice(0, 30).map((l) => ({
+    id: typeof l.id === 'string' ? l.id : uid(), name: l.name.trim().slice(0, 30), level: str(l.level, 60), goal: str(l.goal, 80), daily: str(l.daily, 40), how: str(l.how, 600), test: str(l.test, 120),
+    steps: (Array.isArray(l.steps) ? l.steps : []).filter((v) => v && typeof v.text === 'string' && v.text.trim()).slice(0, 40).map((v) => ({ id: typeof v.id === 'string' ? v.id : uid(), when: str(v.when, 30), text: v.text.trim().slice(0, 200), done: !!v.done })) }));
+  const out = { kind: 'myyear', version: 1, years, plans, todos, mandals, blocks, money, exams, penColors, examCats, examYears, examPlan, examManual: raw.examManual === true, langs };
   if (raw.__inner) return out;
   // 버전들 (보고 있는 버전은 위 years/plans/blocks, 나머지는 snap에 보관)
   const vers = [];
@@ -646,8 +650,104 @@ document.addEventListener('click', (e) => {
   if (add) { e.preventDefault(); openBlock({ y: Number(add.dataset.y), m: Number(add.dataset.m) }); }
 });
 
+/* ---------------- 언어 공부 탭 ---------------- */
+function LANG_SEED() {
+  const L = (name, level, goal, daily, how, test, steps) => ({ name, level, goal, daily, how, test, steps: steps.map(([when, text]) => ({ when, text, done: false })) });
+  return [
+    L('프랑스어', '시작 전', '상급 (프리토킹 → C1)', '20분', '듀오링고(습관) + 기초 강의 1개 → TV5MONDE 학습 사이트(무료) · 쉬운 팟캐스트 · 녹음해서 원어민과 비교', 'DELF (유효기간 없음)', [
+      ['2026.12~2027.3', 'A1 생존 회화: 발음·인사·숫자·물건 사기·아프다·길 묻기 + 면접용 불어 자기소개'],
+      ['2027.4~7', '카메룬에서 매일 쓰기 · 들은 표현 단어장 → A2'],
+      ['2027.8~12', 'A2→B1 문법책 1권 + 섀도잉 10분 (선택: DELF A2)'],
+      ['2028', '주 3회 30분, 팟캐스트·영상으로 듣기 유지 → B1'],
+      ['2029', '유지 + DELF B1'],
+      ['2030~', 'B2 → C1 도전']]),
+    L('영어', '토익 300~400점대', '상급 (영어 면접·외국계)', '30분', '문법책 1권 + 단어장 1권만 · 섀도잉 녹음 비교 · 영어 README·발표로 실전 연습 (제출용 점수는 시험 탭의 토익·OPIc에서)', '토익 · 토익스피킹 · OPIc (2년, 2030 상반기에)', [
+      ['2026.12~2027.2', '기초 문법책 1권 + 단어 앱 하루 30개 → 550~600 실력'],
+      ['2027.4~7', '카메룬 현지 동료와 영어로 말하기 · 단어 30분 유지'],
+      ['2027.8~12', 'LC 섀도잉 매일 10분 → 700 실력'],
+      ['2028', 'Apple 개발 문서·WWDC 영상으로 공부 (개발 영어) → 800'],
+      ['2029', '850 실력 + 혼잣말 녹음 5분으로 말하기'],
+      ['2030 상', '토익 850 · OPIc IH~AL 제출용 응시 → 영어 면접 대비']]),
+    L('일본어', '시작 전', '중급 (여행 + JLPT N2 수준)', '20분', '듀오링고 + 기초 문법책 1권 · 애니·예능을 일본어 자막으로 · 한자는 나중에 중국어에도 도움', 'JLPT (유효기간 없음)', [
+      ['2028 하', '히라가나·가타카나 1~2주 → 기초 문법 (어순이 같아서 빠름) → N4 수준'],
+      ['2029', '하루 20분 유지 → N3 수준'],
+      ['2030', 'N2 수준 · 일본 여행 가서 써보기']]),
+    L('스페인어', '시작 전', '중급 (여행 회화)', '15분', '듀오링고 + 기초 강의 · 프랑스어랑 겹치는 단어 노트', 'DELE (유효기간 없음)', [
+      ['2030 하', '프랑스어 B1 이후 시작 · 발음 규칙 + 기초 회화'],
+      ['2031', '프랑스어와 비교하며 문법 → A2~B1'],
+      ['그다음', '여행 가서 써보기']]),
+    L('중국어', '시작 전', '중급 (여행 회화 · HSK 4 수준)', '15분', '듀오링고 + 발음 강의 · 성조는 녹음해서 비교', 'HSK (성적 2년)', [
+      ['2031~', '일본어 N3 이후 시작 · 첫 달은 성조·병음만'],
+      ['그다음', '여행 회화 문장 위주 → HSK 3 → 4 수준']]),
+    L('러시아어', '시작 전', '취미 (기초 회화)', '10분', '듀오링고로 가볍게', 'TORFL', [
+      ['여유 있을 때', '키릴 문자 읽기 1~2주'],
+      ['그다음', '인사·숫자·자기소개 기초 회화']]),
+  ];
+}
+let langEdit = null;
+function renderLangs() {
+  const list = data.langs || [];
+  $('lang-list').innerHTML = list.length ? list.map((l, i) => {
+    const done = l.steps.filter((v) => v.done).length, tot = l.steps.length, pct = tot ? Math.round(done / tot * 100) : 0;
+    if (langEdit === l.id) return `<article class="lang-card editing" data-lang="${esc(l.id)}">
+      <div class="lang-form">
+        <label>언어<input type="text" data-lf="name" maxlength="30" value="${esc(l.name)}"></label>
+        <label>지금 수준<input type="text" data-lf="level" maxlength="60" value="${esc(l.level)}"></label>
+        <label>목표<input type="text" data-lf="goal" maxlength="80" value="${esc(l.goal)}"></label>
+        <label>하루 공부<input type="text" data-lf="daily" maxlength="40" value="${esc(l.daily)}" placeholder="예: 20분"></label>
+        <label class="wide">공부 방법<textarea data-lf="how" rows="2" maxlength="600">${esc(l.how)}</textarea></label>
+        <label class="wide">나중에 칠 시험<input type="text" data-lf="test" maxlength="120" value="${esc(l.test)}"></label>
+        <label class="wide">단계 <small>한 줄에 하나 · "시기 | 할 것"</small><textarea data-lf="steps" rows="${Math.max(4, tot + 1)}">${esc(l.steps.map((v) => (v.when ? v.when + ' | ' : '') + v.text).join('\n'))}</textarea></label>
+      </div>
+      <div class="lang-actions"><button type="button" class="btn danger ghost" data-lang-del>지우기</button><span class="sp"></span><button type="button" class="btn" data-lang-cancel>취소</button><button type="button" class="btn primary" data-lang-save>저장</button></div>
+    </article>`;
+    return `<article class="lang-card${tot && done === tot ? ' all-done' : ''}" data-lang="${esc(l.id)}">
+      <header class="lang-head">
+        <h3>${esc(l.name)}</h3>
+        <span class="lang-lv">${esc(l.level || '시작 전')} <b>→</b> ${esc(l.goal || '목표 적기')}</span>
+        <span class="lang-btns">${i ? `<button type="button" class="btn small" data-lang-up aria-label="${esc(l.name)} 위로" title="위로">▲</button>` : ''}<button type="button" class="btn small" data-lang-edit>고치기</button></span>
+      </header>
+      <div class="lang-bar" title="${done}/${tot} 단계"><i style="width:${pct}%"></i></div>
+      <ul class="lang-steps">${l.steps.map((v) => `<li class="${v.done ? 'done' : ''}"><label><input type="checkbox" data-lang-step="${esc(v.id)}"${v.done ? ' checked' : ''}><span class="ls-when">${esc(v.when)}</span><span class="ls-text">${esc(v.text)}</span></label></li>`).join('') || '<li class="empty">[고치기]에서 단계를 적어 보세요.</li>'}</ul>
+      <p class="lang-meta">${l.daily ? `<span>⏱ 하루 ${esc(l.daily)}</span>` : ''}${l.how ? `<span>🛠 ${esc(l.how)}</span>` : ''}${l.test ? `<span>📝 나중에: ${esc(l.test)}</span>` : ''}</p>
+    </article>`;
+  }).join('') : '<p class="empty-note">공부하고 싶은 언어를 [＋ 언어 추가]로 넣어 보세요.</p>';
+}
+$('lang-list').addEventListener('click', (e) => {
+  const card = e.target.closest('[data-lang]'); if (!card) return;
+  const i = data.langs.findIndex((l) => l.id === card.dataset.lang); if (i < 0) return;
+  const l = data.langs[i];
+  if (e.target.closest('[data-lang-edit]')) { langEdit = l.id; renderLangs(); card.parentNode.querySelector('.editing input')?.focus(); return; }
+  if (e.target.closest('[data-lang-cancel]')) { langEdit = null; renderLangs(); return; }
+  if (e.target.closest('[data-lang-up]') && i > 0) { [data.langs[i - 1], data.langs[i]] = [data.langs[i], data.langs[i - 1]]; commit(); renderLangs(); return; }
+  if (e.target.closest('[data-lang-del]')) {
+    const gone = data.langs.splice(i, 1)[0]; langEdit = null; commit(); renderLangs();
+    toast(`"${gone.name}"을(를) 지웠어요`, '되돌리기', () => { data.langs.splice(i, 0, gone); commit(); renderLangs(); }); return;
+  }
+  if (e.target.closest('[data-lang-save]')) {
+    const v = (k) => card.querySelector(`[data-lf="${k}"]`).value.trim();
+    const name = v('name'); if (!name) { card.querySelector('[data-lf="name"]').focus(); return; }
+    const old = new Map(l.steps.map((s) => [s.when + '|' + s.text, s]));
+    const steps = v('steps').split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 40).map((t) => {
+      const k = t.indexOf('|'); const when = k >= 0 ? t.slice(0, k).trim().slice(0, 30) : ''; const text = (k >= 0 ? t.slice(k + 1) : t).trim().slice(0, 200);
+      const prev = old.get(when + '|' + text); return { id: prev?.id || uid(), when, text, done: !!prev?.done };
+    }).filter((s) => s.text);
+    data.langs[i] = { ...l, name: name.slice(0, 30), level: v('level').slice(0, 60), goal: v('goal').slice(0, 80), daily: v('daily').slice(0, 40), how: v('how').slice(0, 600), test: v('test').slice(0, 120), steps };
+    langEdit = null; commit(); renderLangs(); toast('저장했어요'); return;
+  }
+});
+$('lang-list').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-lang-step]'); if (!cb) return;
+  for (const l of data.langs || []) { const s = l.steps.find((v) => v.id === cb.dataset.langStep); if (s) { s.done = cb.checked; commit(); renderLangs(); return; } }
+});
+$('lang-add').addEventListener('click', () => {
+  const l = { id: uid(), name: '새 언어', level: '시작 전', goal: '', daily: '', how: '', test: '', steps: [] };
+  (data.langs ||= []).push(l); langEdit = l.id; commit(); renderLangs();
+  const inp = document.querySelector('#lang-list .editing [data-lf="name"]'); if (inp) { inp.focus(); inp.select(); }
+});
+
 /* ---------------- 화면 전환 ---------------- */
-const VIEWS = ['all', 'year', 'money', 'exam', 'todo'];
+const VIEWS = ['all', 'year', 'money', 'exam', 'todo', 'lang'];
 let curView = 'all';
 function show(view, year) {
   if (!VIEWS.includes(view)) view = 'all';
@@ -664,7 +764,7 @@ function route() {
   const m = /^#y(\d{4})$/.exec(location.hash);
   if (m) show('year', Number(m[1])); else show(location.hash.slice(1) || 'all');
 }
-function renderAll() { renderOverview(); if (curView === 'year') renderYear(); if (curView === 'money') renderMoney(); if (curView === 'exam') renderExams(); if (curView === 'todo') renderTodos(); if (curView === 'mandal') renderMandals(); }
+function renderAll() { renderOverview(); if (curView === 'year') renderYear(); if (curView === 'money') renderMoney(); if (curView === 'exam') renderExams(); if (curView === 'todo') renderTodos(); if (curView === 'lang') renderLangs(); if (curView === 'mandal') renderMandals(); }
 function goYear(y) { history.pushState(null, '', '#y' + y); show('year', y); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
 /* ---------------- 저장 (이 기기 + 클라우드) ---------------- */
@@ -1579,7 +1679,9 @@ function renderExams() {
   renderExamCal();
   const list = examsInTab(); data.exams ||= [];
   const key = (x) => examNext(x)?.date || x.studyTo || '9999';
-  const sorted = data.examManual ? [...list] : [...list.filter((x) => !x.done).sort((a, b) => key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
+  // 유효기간 긴 것(평생) 먼저 → 3년 → 2년 → 1년 (짧을수록 나중에 따니까 아래로), 같은 유효기간 안에서는 다음 일정 순
+  const vrank = (x) => { const t = x.validFor || ''; if (!t) return -1; if (/평생|영구|무기한|없음/.test(t)) return 1e6; return validMonths(t) || 0; };
+  const sorted = data.examManual ? [...list] : [...list.filter((x) => !x.done).sort((a, b) => vrank(b) - vrank(a) || key(a).localeCompare(key(b))), ...list.filter((x) => x.done)];
   const cats = examCats();
   const grpHtml = (key, label, g, opt = {}) => {
     const folded = exGFold.has(key), left = g.filter((x) => !x.done).length;
@@ -1591,10 +1693,12 @@ function renderExams() {
       </section>`;
   };
   if (exGroupBy === 'valid' && list.length) {
-    // 유효기간별로 묶어 보기: 1년 · 2년 · 3년 · 5년 … · 평생(없음) · 안 적음
+    // 유효기간별로 묶어 보기: 평생(없음) · … · 3년 · 2년 · 1년 · 안 적음
     const vkey = (x) => { const t = x.validFor || ''; if (!t) return 99999; if (/평생|영구|무기한|없음/.test(t)) return 9999; const m = validMonths(t); return m || 99998; };
     const vlabel = (k, g) => k === 99999 ? '유효기간 안 적음' : k === 9999 ? '평생 (없음)' : k === 99998 ? '기타' : k % 12 === 0 ? `${k / 12}년` : `${k}개월`;
-    const keys = [...new Set(sorted.map(vkey))].sort((a, b) => a - b);
+    // 평생이 맨 위, 그다음 긴 것부터 (3년 → 2년 → 1년), 기타·안 적음은 맨 아래
+    const vord = (k) => (k === 9999 ? -1e9 : k === 99998 ? 1e9 : k === 99999 ? 2e9 : -k);
+    const keys = [...new Set(sorted.map(vkey))].sort((a, b) => vord(a) - vord(b));
     $('exam-list').innerHTML = keys.map((k) => { const g = sorted.filter((x) => vkey(x) === k); return grpHtml('v:' + k, vlabel(k, g), g, { valid: true, icon: k === 99999 ? '' : k === 9999 ? '♾️ ' : '⏳ ' }); }).join('');
   } else if (!exTab && cats.length) {
     // 전체 탭: 분류별로 나눠서 보기
@@ -2118,6 +2222,7 @@ $('room-form').addEventListener('submit', (e) => { e.preventDefault(); cloud.ope
 $('tab-all').addEventListener('click', () => { history.pushState(null, '', '#all'); show('all'); });
 $('tab-year').addEventListener('click', () => goYear(curYear));
 $('tab-todo').addEventListener('click', () => { history.pushState(null, '', '#todo'); show('todo'); });
+$('tab-lang').addEventListener('click', () => { history.pushState(null, '', '#lang'); show('lang'); });
 $('tab-money').addEventListener('click', () => { history.pushState(null, '', '#money'); show('money'); });
 $('tab-exam').addEventListener('click', () => { history.pushState(null, '', '#exam'); show('exam'); });
 $('tab-mandal').addEventListener('click', () => { history.pushState(null, '', '#mandal'); show('mandal'); });
