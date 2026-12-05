@@ -1218,3 +1218,7 @@ details.ex-clash b{display:inline;margin:0}
 .empty-note{color:var(--muted);font-size:14px}
 @media (max-width:640px){.lang-form{grid-template-columns:1fr}.ls-when{flex-basis:86px}}
 .mini-tag.study{background:#F1EEFF;color:#5B3FD6;border-color:transparent}
+/* 끌어서 옮기기 */
+.g-bar,.xp-bar{cursor:grab}
+.g-bar.dragging,.xp-bar.dragging{cursor:grabbing;opacity:.55;outline:2px dashed var(--cobalt);outline-offset:1px;z-index:5}
+.xp-bar.dragging{transition:none}

@@ -226,7 +226,7 @@ function ganttHtml() {
         return `<button type="button" class="g-bar g-block${g.cutL ? ' cut-l' : ''}${g.cutR ? ' cut-r' : ''}${g.out ? ' out-' + g.out : ''}" data-ov-bid="${esc(b.id)}" style="${st};--c:${b.color}" title="${esc(b.text)} · ${rangeLabel(b)}${b.memo ? '\n' + esc(b.memo) : ''}" aria-label="기간 블록 ${esc(b.text)} ${rangeLabel(b)}${b.memo ? ', 메모 있음' : ''}${b.cost ? ' ' + won(b.cost) : ''}, 편집"><span>${esc(b.text)}</span></button>`;
       }
       const span = g.m1 === g.m2 ? `${g.m1}월` : `${g.m1}~${g.m2}월`;
-      return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.cost ? ' ' + won(g.cost) : ''}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}</span></button>`;
+      return `<button type="button" class="g-bar g-pen${g.done ? ' done' : ''}" data-y="${y}" data-m1="${g.m1}" data-m2="${g.m2}" data-t="${esc(g.text)}" style="${st};--c:${penOf(g.text)}" title="${esc(g.text)} · ${span}" aria-label="${esc(g.text)} ${y}년 ${span}${g.cost ? ' ' + won(g.cost) : ''}${g.done ? ' 완료' : ''}, 편집"><span>${esc(g.text)}</span></button>`;
     }).join('');
     const memos = data.plans[y]?.memos || {};
     const hasMemo = MONTHS.some((m) => memos[m]);
@@ -1654,6 +1654,41 @@ function renderExamYears() {
 }
 $('exam-years-box').addEventListener('toggle', () => { try { localStorage.setItem('myyear-exam-years', $('exam-years-box').open ? '1' : '0'); } catch {} renderExamYears(); });
 try { const v = localStorage.getItem('myyear-exam-years'); if (v !== null) $('exam-years-box').open = v === '1'; } catch {}
+/* 연도별 시험 한눈에: 막대를 마우스로 끌어서 다른 달·연도로 옮기기 */
+let xdrag = null, xSuppress = false;
+function xyPoint(x, y) {
+  const row = document.elementsFromPoint(x, y).map((el) => el.closest?.('.xy-row')).find(Boolean); if (!row) return null;
+  const tr = row.querySelector('.xy-track').getBoundingClientRect();
+  const m = Math.min(12, Math.max(1, Math.floor(((x - tr.left) / tr.width) * 12) + 1));
+  return { y: Number(row.querySelector('.xy-year b').textContent), m };
+}
+$('exam-years').addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' || e.button !== 0) return;
+  const bar = e.target.closest('.xp-bar'); if (!bar) return;
+  const a = xyPoint(e.clientX, e.clientY); if (!a) return;
+  e.preventDefault(); xdrag = { id: bar.dataset.xp, a, b: a, el: bar, x0: e.clientX };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!xdrag || e.pointerType === 'touch') return;
+  const b = xyPoint(e.clientX, e.clientY); if (b) xdrag.b = b;
+  if (Math.abs(e.clientX - xdrag.x0) > 4 || (b && b.y !== xdrag.a.y)) xdrag.moved = true;
+  const dm = (xdrag.b.y - xdrag.a.y) * 12 + (xdrag.b.m - xdrag.a.m), p = (data.examPlan || []).find((v) => v.id === xdrag.id);
+  xdrag.el.classList.toggle('dragging', !!xdrag.moved);
+  xdrag.el.style.transform = `translateX(${e.clientX - xdrag.x0}px)`;
+  if (p && dm) { const f = mkAdd(+p.from.slice(0, 4), +p.from.slice(5), dm), t = mkAdd(+p.to.slice(0, 4), +p.to.slice(5), dm); xdrag.el.title = `→ ${f.y}.${f.m}${p.to !== p.from ? ` ~ ${t.y}.${t.m}` : ''}`; }
+});
+document.addEventListener('pointerup', (e) => {
+  if (!xdrag || e.pointerType === 'touch') return;
+  const d = xdrag; xdrag = null; d.el.style.transform = ''; d.el.classList.remove('dragging');
+  if (!d.moved) return;
+  xSuppress = true; setTimeout(() => { xSuppress = false; }, 400);
+  const dm = (d.b.y - d.a.y) * 12 + (d.b.m - d.a.m), p = (data.examPlan || []).find((v) => v.id === d.id);
+  if (!p || !dm) { renderExams(); return; }
+  const old = { from: p.from, to: p.to }, mk = (k) => { const t = mkAdd(+k.slice(0, 4), +k.slice(5), dm); return `${t.y}-${String(t.m).padStart(2, '0')}`; };
+  p.from = mk(p.from); p.to = mk(p.to); commit(); renderExams();
+  toast(`"${p.text}"을(를) ${p.from.replace('-', '.')}로 옮겼어요`, '되돌리기', () => { p.from = old.from; p.to = old.to; commit(); renderExams(); });
+});
+$('exam-years-box').addEventListener('click', (e) => { if (xSuppress && e.target.closest('.xp-bar')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 $('exam-years-box').addEventListener('click', (e) => {
   const bar = e.target.closest('[data-xp]'); if (bar) { xyPick = xyPick === bar.dataset.xp ? null : bar.dataset.xp; renderExamYears(); return; }
   const card = e.target.closest('[data-xp-card]');
@@ -2303,12 +2338,84 @@ ov.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' || e.button !== 0) return;
   if (!e.target.closest('.g-track')) return;
   const c = cellOf(e.clientX, e.clientY); if (!c) return;
-  const onBar = !!e.target.closest('.g-bar');
-  if (!onBar) e.preventDefault();
-  startSel(c); sel.fromBar = onBar;
+  const bar = e.target.closest('.g-bar');
+  if (bar) { e.preventDefault(); startBarDrag(bar, c); return; }
+  e.preventDefault();
+  startSel(c); sel.fromBar = false;
 });
-document.addEventListener('pointermove', (e) => { if (sel && e.pointerType !== 'touch') moveSel(cellOf(e.clientX, e.clientY)); });
-document.addEventListener('pointerup', (e) => { if (sel && e.pointerType !== 'touch') endSel(false); });
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  if (bdrag) moveBarDrag(cellOf(e.clientX, e.clientY));
+  else if (sel) moveSel(cellOf(e.clientX, e.clientY));
+});
+document.addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'touch') return;
+  if (bdrag) endBarDrag(); else if (sel) endSel(false);
+});
+
+/* ---------------- 형광펜·기간 블록을 마우스로 끌어서 다른 달·연도로 옮기기 ---------------- */
+let bdrag = null;
+const mkAdd = (y, m, d) => { const t = y * 12 + (m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 }; };
+function startBarDrag(bar, cell) {
+  const a = { y: Number(cell.dataset.y), m: Number(cell.dataset.m) };
+  if (bar.dataset.ovBid) bdrag = { kind: 'block', id: bar.dataset.ovBid, a, b: a, el: bar };
+  else {
+    const y = Number(bar.dataset.y), m1 = Number(bar.dataset.m1), m2 = Number(bar.dataset.m2);
+    const text = bar.dataset.t; if (!text) return;
+    bdrag = { kind: 'pen', y, m1, m2, text, a, b: a, el: bar };
+  }
+}
+function barTarget(d) {
+  // 끈 만큼(달 단위) 옮긴 새 자리
+  const dm = (d.b.y - d.a.y) * 12 + (d.b.m - d.a.m);
+  if (d.kind === 'block') { const b = data.blocks.find((v) => v.id === d.id); if (!b) return null; return { dm, from: shiftDay(b.from, dm), to: shiftDay(b.to, dm) }; }
+  // 형광펜: 한 해 안에서만 (1~12월 밖으로 나가면 끝에 붙임)
+  let ny = d.y + Math.floor((d.m1 - 1 + dm) / 12), nm1 = mkAdd(d.y, d.m1, dm).m, len = d.m2 - d.m1;
+  if (nm1 + len > 12) nm1 = 12 - len;
+  if (!data.years.includes(ny)) return null;
+  return { dm, y: ny, m1: nm1, m2: nm1 + len };
+}
+function shiftDay(k, dm) {
+  const y = +k.slice(0, 4), m = +k.slice(5, 7), dd = +k.slice(8, 10), t = mkAdd(y, m, dm);
+  return dkey(t.y, t.m, Math.min(dd, dim(t.y, t.m)));
+}
+function moveBarDrag(cell) {
+  if (!bdrag || !cell) return;
+  const b = { y: Number(cell.dataset.y), m: Number(cell.dataset.m) };
+  if (b.y === bdrag.b.y && b.m === bdrag.b.m) return;
+  bdrag.b = b; bdrag.moved = true;
+  document.querySelectorAll('#overview .g-ver.cur .cell.sel').forEach((c) => c.classList.remove('sel'));
+  const t = barTarget(bdrag), tip = $('sel-tip');
+  bdrag.el.classList.add('dragging');
+  if (!t || !t.dm) { tip.hidden = true; return; }
+  if (bdrag.kind === 'pen') { for (let m = t.m1; m <= t.m2; m++) document.querySelector(`#overview .g-ver.cur .cell[data-y="${t.y}"][data-m="${m}"]`)?.classList.add('sel'); tip.textContent = `→ ${t.y}년 ${t.m1 === t.m2 ? t.m1 + '월' : t.m1 + '~' + t.m2 + '월'}로 옮기기`; }
+  else { const a = dparse(t.from), z = dparse(t.to); for (const y of data.years) for (const m of MONTHS) { const s0 = dkey(y, m, 1), e0 = dkey(y, m, dim(y, m)); if (s0 <= t.to && e0 >= t.from) document.querySelector(`#overview .g-ver.cur .cell[data-y="${y}"][data-m="${m}"]`)?.classList.add('sel'); } tip.textContent = `→ ${a.getFullYear()}.${a.getMonth() + 1}.${a.getDate()} ~ ${z.getFullYear()}.${z.getMonth() + 1}.${z.getDate()}로 옮기기`; }
+  tip.hidden = false;
+}
+function endBarDrag() {
+  const d = bdrag; bdrag = null; $('sel-tip').hidden = true;
+  document.querySelectorAll('#overview .g-ver.cur .cell.sel').forEach((c) => c.classList.remove('sel'));
+  d?.el.classList.remove('dragging');
+  if (!d || !d.moved) return;          // 그냥 누른 것 → 원래대로 블록이 열림
+  suppressClick = true; setTimeout(() => { suppressClick = false; }, 400);
+  const t = barTarget(d); if (!t || !t.dm) return;
+  const before = JSON.stringify({ plans: data.plans, blocks: data.blocks });
+  if (d.kind === 'block') { const b = data.blocks.find((v) => v.id === d.id); b.from = t.from; b.to = t.to; }
+  else {
+    const moved = [];
+    for (let m = d.m1; m <= d.m2; m++) {
+      const l = data.plans[d.y]?.months[m] || [];
+      const keep = l.filter((it) => it.text.trim() !== d.text); moved.push(...l.filter((it) => it.text.trim() === d.text).map((it) => ({ it, m })));
+      if (keep.length) data.plans[d.y].months[m] = keep; else delete data.plans[d.y].months[m];
+    }
+    for (const { it, m } of moved) {
+      const nm = t.m1 + (m - d.m1), arr = items(t.y, nm);
+      if (!arr.some((v) => v.text.trim() === d.text)) arr.push(it);
+    }
+  }
+  commit(); renderAll();
+  toast(d.kind === 'block' ? '기간 블록을 옮겼어요' : `"${d.text}"을(를) 옮겼어요`, '되돌리기', () => { const o = JSON.parse(before); data.plans = o.plans; data.blocks = o.blocks; commit(); renderAll(); });
+}
 let press = null;
 ov.addEventListener('touchstart', (e) => {
   if (!e.target.closest('.g-track') || e.touches.length > 1) return;
