@@ -73,7 +73,7 @@ function validate(raw) {
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const exams = (Array.isArray(raw.exams) ? raw.exams : []).filter((x) => x && typeof x.name === 'string' && x.name.trim()).slice(0, 100).map((x) => ({
     id: typeof x.id === 'string' ? x.id : uid(), name: x.name.slice(0, 80), done: !!x.done,
-    studyFrom: dOk(x.studyFrom), studyTo: dOk(x.studyTo), studyAvg: str(x.studyAvg, 40),
+    studyFrom: dOk(x.studyFrom), studyTo: dOk(x.studyTo), studyAvg: str(x.studyAvg, 40), validFor: str(x.validFor, 30), passDate: dOk(x.passDate),
     fee: okWon(x.fee) ? x.fee : 0, academy: okWon(x.academy) ? x.academy : 0, etcCost: okWon(x.etcCost) ? x.etcCost : 0, academyNote: str(x.academyNote, 120),
     sessions: (Array.isArray(x.sessions) ? x.sessions : []).filter((v) => v && typeof v === 'object').slice(0, 30).map((v) => ({
       id: typeof v.id === 'string' ? v.id : uid(), label: str(v.label, 30), date: dOk(v.date), dateTo: dOk(v.dateTo), regFrom: dOk(v.regFrom), regTo: dOk(v.regTo), result: dOk(v.result), pick: !!v.pick })),
@@ -1239,6 +1239,36 @@ function examNext(x) {
 }
 const dLabel = (k) => { const n = dayDiff(todayKey(), k); return n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `D+${-n}`; };
 // "3개월", "2~3개월", "6주", "45일", "1.5달" → 날짜 수 (범위면 큰 쪽)
+// 유효기간: '2년', '6개월', '평생' → 합격일(없으면 친 시험의 마지막 발표일/시험일)부터 계산
+function examPassBase(x) {
+  if (x.passDate) return x.passDate;
+  if (!x.done) return '';
+  const past = x.sessions.filter((v) => v.date && v.date <= todayKey()).sort((a, b) => (b.result || b.date).localeCompare(a.result || a.date))[0];
+  return past ? (past.result || sesEnd(past)) : '';
+}
+function examExpiry(x) {
+  const t = x.validFor || '';
+  if (!t || /평생|영구|무기한|없음/.test(t)) return null;
+  const n = Math.max(...((t.match(/\d+(?:\.\d+)?/g) || ['0']).map(Number))); if (!n) return null;
+  const base = examPassBase(x); if (!base) return { base: '', until: '' };
+  const d = dparse(base);
+  if (/년/.test(t)) d.setFullYear(d.getFullYear() + Math.floor(n), d.getMonth() + Math.round((n % 1) * 12));
+  else if (/개월|달|월/.test(t)) d.setMonth(d.getMonth() + Math.round(n));
+  else if (/주/.test(t)) d.setDate(d.getDate() + Math.round(n * 7));
+  else d.setDate(d.getDate() + Math.round(n));
+  d.setDate(d.getDate() - 1);
+  return { base, until: dkey(d.getFullYear(), d.getMonth() + 1, d.getDate()) };
+}
+function validInfo(x) {   // 카드에 보일 유효기간 글
+  const t = x.validFor || ''; if (!t) return null;
+  if (/평생|영구|무기한|없음/.test(t)) return { text: '평생 인정', cls: '', tag: x.done ? '평생 유효' : '' };
+  const e = examExpiry(x); if (!e) return { text: esc(t), cls: '', tag: '' };
+  if (!e.until) return { text: `${esc(t)} <small>· 합격하면 언제까지인지 알려 줘요</small>`, cls: '', tag: '' };
+  const left = dayDiff(todayKey(), e.until);
+  const cls = left < 0 ? 'gone' : left <= 90 ? 'soon' : '';
+  const tail = left < 0 ? '<em class="v-badge gone">만료됨</em>' : left <= 90 ? `<em class="v-badge soon">D-${left}</em>` : `<em class="v-badge">${left >= 365 ? `${Math.floor(left / 365)}년 ${Math.floor((left % 365) / 30)}개월 남음` : `${Math.floor(left / 30)}개월 남음`}</em>`;
+  return { text: `${esc(t)} · <b>${shortD(e.until)}까지</b> ${tail}`, cls, tag: left < 0 ? '유효 만료' : left <= 90 ? `유효 만료 D-${left}` : `유효 ~${shortD(e.until)}` };
+}
 function studyDays(t) {
   if (!t) return 0;
   const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number); if (!nums.length) return 0;
@@ -1267,6 +1297,7 @@ function examCard(x) {
   const regSoon = !x.done && !regOpen && x.sessions.filter((v) => v.regFrom && v.regFrom > today).sort((a, b) => a.regFrom.localeCompare(b.regFrom))[0];
   const clash = x.done ? [] : ses.filter((v) => sesEnd(v) >= today).map((v) => [v, sesClashes(x.id, v, data.exams)]).filter(([, c]) => c.length);
   const open = exOpen.has(x.id);
+  const vInfo = validInfo(x);
   if (!open) {
     // 접힌 카드: 한 줄로 짧게
     const dd = !x.done && nx ? (nx.date <= today ? '시험 기간' : dLabel(nx.date)) : '';
@@ -1275,6 +1306,7 @@ function examCard(x) {
       <b class="mini-name">${esc(x.name)}</b>${x.cat && !exTab ? `<span class="ex-cat">${esc(x.cat)}</span>` : ''}
       <span class="mini-next">${nx ? `${esc(nx.label || '')} ${sesRange(nx)}` : '<span class="na">일정 없음</span>'}</span>
       ${regOpen ? '<em class="mini-tag open">접수 중</em>' : regSoon ? `<em class="mini-tag">접수 ${md(regSoon.regFrom)}~</em>` : ''}
+      ${vInfo && vInfo.tag ? `<em class="mini-tag valid ${vInfo.cls}" title="유효기간 ${esc(x.validFor)}">${vInfo.tag}</em>` : ''}
       ${clash.length ? `<button type="button" class="mini-tag warn" data-ex-clash aria-expanded="${exClashOpen.has(x.id)}" title="누르면 어떤 시험과 겹치는지 보여요">⚠ 날짜 겹침</button>` : ''}
       ${dd ? `<b class="ex-d ${dayDiff(today, nx.date) <= 14 ? 'soon' : ''}">${dd}</b>` : ''}
       <span class="mini-btns"><button type="button" class="btn small" data-ex-toggle aria-expanded="false" aria-label="${esc(x.name)} 일정 보기">▾</button><button type="button" class="btn small" data-ex-open>고치기</button></span>
@@ -1292,6 +1324,7 @@ function examCard(x) {
     ${regOpen ? `<p class="ex-alert open">접수 중 · ${esc(regOpen.label || '')} ${shortD(regOpen.regTo)}까지</p>` : regSoon ? `<p class="ex-alert">${esc(regSoon.label || '')} 접수 ${shortD(regSoon.regFrom)}~${regSoon.regTo ? shortD(regSoon.regTo) : ''}</p>` : ''}
     ${open ? `<div class="ex-more">
     <dl class="ex-facts">
+      ${vInfo ? `<div><dt>유효기간</dt><dd>${vInfo.text}</dd></div>` : ''}
       ${x.studyAvg ? `<div><dt>공부 기간</dt><dd>평균 ${esc(x.studyAvg)}${startHint}</dd></div>` : ''}
       ${study ? `<div><dt>공부 기간</dt><dd>${study}${studyPct != null ? `<i class="t-bar"><i style="width:${studyPct}%"></i></i>` : ''}</dd></div>` : ''}
       ${cost ? `<div><dt>드는 돈</dt><dd>${won(cost)}<small>${[x.fee ? `응시료 ${wonShort(x.fee)}` : '', x.academy ? `학원 ${wonShort(x.academy)}` : '', x.etcCost ? `기타 ${wonShort(x.etcCost)}` : ''].filter(Boolean).join(' · ')}</small></dd></div>` : ''}
@@ -1383,6 +1416,8 @@ let ecMonth = NOW_MK, ecPick = null;
 function examEvents() {
   const ev = [];
   for (const x of examsInTab()) {
+    const vi = x.done ? examExpiry(x) : null;
+    if (vi && vi.until) ev.push({ a: vi.until, b: vi.until, kind: 'valid', t: '만료', nm: `${x.name} 유효기간`, x });
     if (x.done) continue;
     for (const v of x.sessions) {
       const nm = `${x.name} ${v.label || ''}`.trim();
@@ -1546,10 +1581,11 @@ let exDraft = null;
 const EX_EXTRA_HINTS = ['목표 점수', '시험 장소', '준비물', '접수 사이트', '교재', '합격 기준'];
 function openExam(id) {
   const x = id && data.exams.find((v) => v.id === id);
-  exDraft = x ? JSON.parse(JSON.stringify(x)) : { id: uid(), name: '', done: false, studyFrom: '', studyTo: '', studyAvg: '', fee: 0, academy: 0, etcCost: 0, academyNote: '', sessions: [], extras: [], memo: '', _new: true };
+  exDraft = x ? JSON.parse(JSON.stringify(x)) : { id: uid(), name: '', done: false, studyFrom: '', studyTo: '', studyAvg: '', validFor: '', passDate: '', fee: 0, academy: 0, etcCost: 0, academyNote: '', sessions: [], extras: [], memo: '', _new: true };
   $('exam-title').textContent = x ? '시험 고치기' : '시험 추가';
   $('ex-name').value = exDraft.name; $('ex-donechk').checked = exDraft.done;
   $('ex-savg').value = exDraft.studyAvg || '';
+  $('ex-valid').value = exDraft.validFor || ''; $('ex-pass').value = exDraft.passDate || '';
   if (exDraft._new && exTab && exTab !== UNCAT) exDraft.cat = exTab;
   $('ex-cat').value = exDraft.cat || '';
   $('ex-cat-list').innerHTML = examCats().map((c) => `<option value="${esc(c)}"></option>`).join('');
@@ -1615,6 +1651,7 @@ function exTotal() {
 }
 const closeExam = () => { $('exam-modal').hidden = true; exDraft = null; };
 $('exam-add').addEventListener('click', () => openExam(null));
+document.querySelectorAll('[data-valid]').forEach((b) => b.addEventListener('click', () => { $('ex-valid').value = b.dataset.valid; }));
 document.querySelectorAll('[data-savg]').forEach((b) => b.addEventListener('click', () => { $('ex-savg').value = b.dataset.savg; }));
 $('exam-close').addEventListener('click', closeExam);
 $('ex-cancel').addEventListener('click', closeExam);
@@ -1654,7 +1691,7 @@ $('exam-form').addEventListener('submit', (e) => {
   const sf = exDraft.studyFrom || '', st = exDraft.studyTo || '';
   const bad = exDraft.sessions.find((v) => v.regFrom && v.regTo && v.regTo < v.regFrom);
   if (bad) { $('exam-error').textContent = `${bad.label || '회차'}: 접수 마감이 접수 시작보다 빨라요.`; return; }
-  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, cat: $('ex-cat').value.trim().slice(0, 30), studyFrom: sf, studyTo: st, studyAvg: $('ex-savg').value.trim().slice(0, 40),
+  const x = { ...exDraft, name: name.slice(0, 80), done: $('ex-donechk').checked, cat: $('ex-cat').value.trim().slice(0, 30), studyFrom: sf, studyTo: st, studyAvg: $('ex-savg').value.trim().slice(0, 40), validFor: $('ex-valid').value.trim().slice(0, 30), passDate: /^\d{4}-\d{2}-\d{2}$/.test($('ex-pass').value) ? $('ex-pass').value : '',
     fee: parseWon($('ex-fee').value), academy: parseWon($('ex-academy').value), etcCost: parseWon($('ex-etc').value),
     academyNote: $('ex-anote').value.trim().slice(0, 120), memo: $('ex-memo').value.slice(0, 3000),
     sessions: exDraft.sessions.map((v, i) => ({ ...v, label: (v.label || '').trim() || `${i + 1}회차`, dateTo: v.dateTo && v.date && v.dateTo > v.date ? v.dateTo : '' })),

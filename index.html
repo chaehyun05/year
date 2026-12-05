@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="year.css?v=54">
+  <link rel="stylesheet" href="year.css?v=56">
 </head>
 <body>
   <div class="container">
@@ -189,7 +189,7 @@
           <summary><span class="ec-tri" aria-hidden="true">▶</span> 달력으로 보기</summary>
           <div class="ec-body">
             <div class="ec-head"><button type="button" class="btn icon" id="ec-prev" aria-label="이전 달">‹</button><b id="ec-title"></b><button type="button" class="btn icon" id="ec-next" aria-label="다음 달">›</button><button type="button" class="btn small" id="ec-today">이번 달</button></div>
-            <div class="ec-legend"><span class="k-reg">접수</span><span class="k-exam">시험</span><span class="k-result">발표</span></div>
+            <div class="ec-legend"><span class="k-reg">접수</span><span class="k-exam">시험</span><span class="k-result">발표</span><span class="k-valid">유효 만료</span></div>
             <div class="ec-grid" id="ec-grid" role="grid"></div>
             <div class="ec-day" id="ec-day" aria-live="polite"></div>
             <div class="ec-list" id="ec-list"></div>
@@ -367,6 +367,13 @@
           <div class="savg-chips" role="group" aria-label="빠른 입력"><button type="button" class="chip-btn" data-savg="2주">2주</button><button type="button" class="chip-btn" data-savg="1개월">1개월</button><button type="button" class="chip-btn" data-savg="2개월">2개월</button><button type="button" class="chip-btn" data-savg="3개월">3개월</button><button type="button" class="chip-btn" data-savg="6개월">6개월</button></div>
         </div>
 
+        <h4>유효기간 <small>합격·성적이 언제까지 인정되는지 · 예: 토익 2년, 기사 필기 합격(실기 응시 자격) 2년</small></h4>
+        <div class="savg-row">
+          <input type="text" id="ex-valid" class="pw-input" maxlength="30" placeholder="예: 2년, 6개월, 평생" aria-label="유효기간">
+          <div class="savg-chips" role="group" aria-label="빠른 입력"><button type="button" class="chip-btn" data-valid="1년">1년</button><button type="button" class="chip-btn" data-valid="2년">2년</button><button type="button" class="chip-btn" data-valid="3년">3년</button><button type="button" class="chip-btn" data-valid="5년">5년</button><button type="button" class="chip-btn" data-valid="평생">평생</button></div>
+        </div>
+        <label class="valid-pass"><span>합격일 · 성적 발표일</span><input type="date" id="ex-pass" class="pw-input" min="1900-01-01" max="2999-12-31" aria-label="합격일 또는 성적 발표일"><small>비워 두면 '친 시험'으로 체크했을 때 마지막 회차 발표일부터 계산해요</small></label>
+
         <h4>드는 돈</h4>
         <div class="ex-costs">
           <label><span>응시료</span><input type="text" id="ex-fee" class="pw-input won-in" inputmode="numeric" placeholder="0"></label>
@@ -459,6 +466,6 @@
 
   <script src="supabase-config.js"></script>
   <script src="rooms.js?v=11"></script>
-  <script src="year.js?v=top1"></script>
+  <script src="year.js?v=valid2"></script>
 </body>
 </html>
