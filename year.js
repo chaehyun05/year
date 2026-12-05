@@ -2376,9 +2376,18 @@ function applyPatch(p) {
       const m = Number(ms); if (MONTHS.includes(m) && typeof memo === 'string') pl.memos[m] = memo.slice(0, 2000);
     }
   }
-  const msg = `계획 추가 파일이에요. 기존 항목 ${removed}개를 빼고 새 항목 ${added}개를 더할까요? (나머지 기록은 그대로 둬요)`;
+  // 시험 정보 채우기: 같은 id의 시험에 일정·응시료·메모 등을 덮어씀 (다른 기록은 그대로)
+  let exFilled = 0;
+  for (const u of Array.isArray(p.exams) ? p.exams : []) {
+    const x = (data.exams || []).find((v) => v.id === u?.id); if (!x) continue;
+    for (const k of ['name', 'sessions', 'fee', 'etcCost', 'studyAvg', 'validFor', 'memo']) if (k in u) x[k] = u[k];
+    exFilled++;
+  }
+  if (exFilled) { const v = validate(data); if (v) data = v; }
+  const msg = exFilled && !added && !removed ? `시험 정보 채우기 파일이에요. 시험 ${exFilled}개의 일정·응시료·메모를 채울까요? (나머지 기록은 그대로 둬요 · 잘못되면 Ctrl+Z로 되돌릴 수 있어요)`
+    : `계획 추가 파일이에요. 기존 항목 ${removed}개를 빼고 새 항목 ${added}개를 더할까요?${exFilled ? ` 시험 ${exFilled}개 정보도 채워요.` : ''} (나머지 기록은 그대로 둬요)`;
   if (!confirm(msg)) { data = validate(JSON.parse(before)) || data; renderAll(); return; }
-  commit(); renderAll(); toast(`${added}개를 추가했어요`);
+  commit(); renderAll(); toast(exFilled && !added ? `시험 ${exFilled}개 정보를 채웠어요` : `${added}개를 추가했어요`);
 }
 $('backup-load').addEventListener('click', () => { $('backup-file').click(); $('more-tools').open = false; });
 // 백업 파일·계획 추가 파일·링크 모두 이 함수로 불러와요.
