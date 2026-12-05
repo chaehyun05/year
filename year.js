@@ -2385,12 +2385,21 @@ function applyPatch(p) {
   // 시험 정보 채우기: 같은 id의 시험에 일정·응시료·메모 등을 덮어씀 (다른 기록은 그대로)
   let exFilled = 0;
   for (const u of Array.isArray(p.exams) ? p.exams : []) {
-    const x = (data.exams || []).find((v) => v.id === u?.id); if (!x) continue;
+    const x = (data.exams || []).find((v) => v.id === u?.id);
+    if (!x) {
+      // 없는 시험이면 새로 추가 (이름이 같은 시험이 이미 있으면 건너뜀)
+      if (u?.name && !(data.exams || []).some((v) => v.name === u.name)) {
+        (data.exams ||= []).push({ id: u.id || uid(), name: u.name, done: false, studyFrom: '', studyTo: '', studyAvg: '', fee: 0, academy: 0, etcCost: 0, academyNote: '', sessions: [], extras: [], memo: '', cat: '', validFor: '', passDate: '', late: false, needBy: '', ...u });
+        if (u.cat && !(data.examCats ||= []).includes(u.cat)) data.examCats.push(u.cat);
+        exFilled++;
+      }
+      continue;
+    }
     for (const k of ['name', 'sessions', 'fee', 'etcCost', 'studyAvg', 'validFor', 'memo']) if (k in u) x[k] = u[k];
     exFilled++;
   }
   if (exFilled) { const v = validate(data); if (v) data = v; }
-  const msg = exFilled && !added && !removed ? `시험 정보 채우기 파일이에요. 시험 ${exFilled}개의 일정·응시료·메모를 채울까요? (나머지 기록은 그대로 둬요 · 잘못되면 Ctrl+Z로 되돌릴 수 있어요)`
+  const msg = exFilled && !added && !removed ? `시험 정보 채우기 파일이에요. 시험 ${exFilled}개의 일정·응시료·메모를 채우거나 새로 넣을까요? (나머지 기록은 그대로 둬요 · 잘못되면 Ctrl+Z로 되돌릴 수 있어요)`
     : `계획 추가 파일이에요. 기존 항목 ${removed}개를 빼고 새 항목 ${added}개를 더할까요?${exFilled ? ` 시험 ${exFilled}개 정보도 채워요.` : ''} (나머지 기록은 그대로 둬요)`;
   if (!confirm(msg)) { data = validate(JSON.parse(before)) || data; renderAll(); return; }
   commit(); renderAll(); toast(exFilled && !added ? `시험 ${exFilled}개 정보를 채웠어요` : `${added}개를 추가했어요`);
